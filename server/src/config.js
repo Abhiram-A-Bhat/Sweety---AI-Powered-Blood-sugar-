@@ -26,7 +26,8 @@ const config = {
     .map((o) => o.trim())
     .filter(Boolean),
   timezone: process.env.APP_TIMEZONE || 'Asia/Kolkata',
-  redisUrl: isTest ? process.env.TEST_REDIS_URL || '' : process.env.REDIS_URL || '',
+  // Tests use the in-memory cache; the Redis test creates its own client.
+  redisUrl: isTest ? '' : process.env.REDIS_URL || '',
   reportCacheTtl: Number(process.env.REPORT_CACHE_TTL_SECONDS) || 300,
   enableJobs: process.env.ENABLE_JOBS === 'true',
   reminderCron: process.env.REMINDER_CRON || '0 21 * * *',

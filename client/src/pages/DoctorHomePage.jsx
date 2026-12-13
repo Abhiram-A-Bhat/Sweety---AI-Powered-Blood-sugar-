@@ -39,7 +39,8 @@ export default function DoctorHomePage() {
             {patients.map((p) => (
               <tr key={p.id}>
                 <th scope="row">
-                  {p.name} <span className="muted">{p.email}</span>
+                  {p.name}
+                  <span className="muted cell-sub">{p.email}</span>
                 </th>
                 <td className="num">{p.totalReadings}</td>
                 <td>{p.lastReadingDate ? formatDate(p.lastReadingDate) : 'None yet'}</td>

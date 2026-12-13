@@ -183,6 +183,7 @@ td.note { color: var(--ink-2); max-width: 22ch; }
 .row-actions { white-space: nowrap; text-align: right; }
 .editing-row td { background: var(--accent-soft); }
 .filters { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; align-items: flex-end; }
+.filters input, .filters select { height: 2.85rem; }
 .pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1.25rem; }
 
 /* ---------- Reports ---------- */
@@ -251,7 +252,19 @@ td.note { color: var(--ink-2); max-width: 22ch; }
   .readings-table.full tr { display: grid; grid-template-columns: 1fr auto; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
   .readings-table.full td, .readings-table.full th { border: none; padding: 0.25rem 0.9rem; }
   .account-name { display: none; }
+  .topbar { gap: 0.5rem 1rem; justify-content: space-between; }
+  .topbar nav {
+    order: 3; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto;
+    margin: 0 -0.25rem; padding-bottom: 0.1rem;
+  }
+  .topbar nav a { white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+}
+
+.cell-sub {
+  display: block;
+  font-weight: 400;
+  font-size: 0.875rem;
 }

@@ -1,0 +1,177 @@
+import { useEffect, useId, useState } from 'react';
+import { SLOTS, todayLocal, validateReading, MESSAGES } from '../lib/slots';
+
+/**
+ * Add or edit one reading.
+ * - `existing`: readings already saved on the chosen date (used to warn
+ *   about a taken slot or a full day before sending anything)
+ * - `onSubmit(values)`: should throw an ApiError on failure; its message is
+ *   shown next to the field the server names.
+ */
+export default function ReadingForm({
+  initial = null,
+  defaultDate,
+  defaultSlot = '',
+  existing = [],
+  today = todayLocal(),
+  onSubmit,
+  onCancel,
+  onDateChange,
+}) {
+  const id = useId();
+  const [values, setValues] = useState({
+    date: initial?.date ?? defaultDate ?? today,
+    slot: initial?.slot ?? defaultSlot,
+    value: initial?.value != null ? String(initial.value) : '',
+    note: initial?.note ?? '',
+  });
+  const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [saved, setSaved] = useState('');
+
+  // Keep the slot in sync when the parent picks a slot (e.g. tapping an empty cell).
+  useEffect(() => {
+    if (!initial && defaultSlot) setValues((v) => ({ ...v, slot: defaultSlot }));
+  }, [defaultSlot, initial]);
+  useEffect(() => {
+    if (!initial && defaultDate) setValues((v) => ({ ...v, date: defaultDate }));
+  }, [defaultDate, initial]);
+
+  const others = existing.filter((r) => r.id !== initial?.id);
+  const takenSlots = new Set(others.map((r) => r.slot));
+
+  function update(field, value) {
+    setValues((v) => ({ ...v, [field]: value }));
+    setErrors((e) => ({ ...e, [field]: undefined, form: undefined }));
+    setSaved('');
+    if (field === 'date' && onDateChange) onDateChange(value);
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const found = validateReading(values, { today, existing: others });
+    if (Object.keys(found).length) {
+      setErrors(found);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        date: values.date,
+        slot: values.slot,
+        value: Number(values.value),
+        note: values.note.trim() || null,
+      });
+      setSaved(initial ? 'Reading updated.' : 'Reading saved.');
+      if (!initial) setValues((v) => ({ ...v, slot: '', value: '', note: '' }));
+    } catch (err) {
+      const field = ['date', 'slot', 'value', 'note'].includes(err.field) ? err.field : 'form';
+      // The 4-per-day rule is about the whole day, so show it at form level.
+      setErrors({ [err.message === MESSAGES.maxPerDay ? 'form' : field]: err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const err = (field) =>
+    errors[field] ? (
+      <p className="field-error" id={`${id}-${field}-error`} role="alert">
+        {errors[field]}
+      </p>
+    ) : null;
+  const described = (field) => (errors[field] ? `${id}-${field}-error` : undefined);
+  const dayFull = !initial && others.length >= 4;
+
+  return (
+    <form className="reading-form" onSubmit={handleSubmit} noValidate aria-label={initial ? 'Edit reading' : 'Add reading'}>
+      {errors.form && (
+        <p className="form-error" role="alert">
+          {errors.form}
+        </p>
+      )}
+      {dayFull && !errors.form && <p className="form-note">All four readings for this day are saved.</p>}
+
+      <div className="field">
+        <label htmlFor={`${id}-date`}>Date</label>
+        <input
+          id={`${id}-date`}
+          type="date"
+          max={today}
+          value={values.date}
+          aria-invalid={Boolean(errors.date)}
+          aria-describedby={described('date')}
+          onChange={(e) => update('date', e.target.value)}
+        />
+        {err('date')}
+      </div>
+
+      <fieldset className="field slot-picker" aria-describedby={described('slot')}>
+        <legend>Time slot</legend>
+        <div className="slot-options">
+          {SLOTS.map((slot) => {
+            const taken = takenSlots.has(slot.key);
+            return (
+              <label key={slot.key} className={`slot-option${values.slot === slot.key ? ' is-selected' : ''}${taken ? ' is-taken' : ''}`}>
+                <input
+                  type="radio"
+                  name={`${id}-slot`}
+                  value={slot.key}
+                  checked={values.slot === slot.key}
+                  onChange={() => update('slot', slot.key)}
+                />
+                <span>{slot.label}</span>
+                {taken && <small>Logged</small>}
+              </label>
+            );
+          })}
+        </div>
+        {err('slot')}
+      </fieldset>
+
+      <div className="field">
+        <label htmlFor={`${id}-value`}>Glucose value</label>
+        <div className="value-input">
+          <input
+            id={`${id}-value`}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="e.g. 112"
+            value={values.value}
+            aria-invalid={Boolean(errors.value)}
+            aria-describedby={described('value')}
+            onChange={(e) => update('value', e.target.value)}
+          />
+          <span className="unit">mg/dl</span>
+        </div>
+        {err('value')}
+      </div>
+
+      <div className="field">
+        <label htmlFor={`${id}-note`}>
+          Note <span className="optional">(optional)</span>
+        </label>
+        <input
+          id={`${id}-note`}
+          maxLength={500}
+          placeholder="e.g. skipped evening walk"
+          value={values.note}
+          onChange={(e) => update('note', e.target.value)}
+        />
+      </div>
+
+      <div className="form-actions">
+        <button type="submit" className="btn btn-primary" disabled={submitting}>
+          {submitting ? 'Saving…' : initial ? 'Save changes' : 'Save reading'}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn btn-quiet" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+        <span className="saved" role="status">
+          {saved}
+        </span>
+      </div>
+    </form>
+  );
+}

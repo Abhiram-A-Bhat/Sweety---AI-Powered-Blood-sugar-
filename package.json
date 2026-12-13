@@ -1,0 +1,15 @@
+{
+  "name": "sweety",
+  "private": true,
+  "description": "Sweety blood glucose tracker: Express + PostgreSQL API and React web app",
+  "scripts": {
+    "install:all": "npm --prefix server ci && npm --prefix client ci",
+    "migrate": "npm --prefix server run migrate",
+    "seed": "npm --prefix server run seed",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "test": "npm --prefix server test && npm --prefix client test",
+    "build": "npm --prefix client run build"
+  },
+  "license": "MIT"
+}

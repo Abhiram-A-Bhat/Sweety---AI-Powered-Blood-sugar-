@@ -1,0 +1,216 @@
+openapi: 3.0.3
+info:
+  title: Sweety API
+  version: 1.0.0
+  description: |
+    Blood glucose tracker API. Log in with `POST /auth/login`, then send the
+    token as `Authorization: Bearer <token>`.
+
+    Validation errors return `422`, day-level rule errors (one per slot,
+    four per day) return `409`. Every error has the shape
+    `{ "error": { "code", "message", "field" } }`.
+servers:
+  - url: /api
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: VALIDATION_ERROR }
+            message: { type: string, example: Value must be between 40 and 600 mg/dl. }
+            field: { type: string, example: value }
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [patient, doctor] }
+    Slot:
+      type: string
+      enum: [morning_fasting, after_breakfast, after_lunch, after_dinner]
+    ReadingInput:
+      type: object
+      required: [date, slot, value]
+      properties:
+        date: { type: string, format: date, example: '2026-10-15' }
+        slot: { $ref: '#/components/schemas/Slot' }
+        value: { type: integer, minimum: 40, maximum: 600, example: 112 }
+        note: { type: string, maxLength: 500, nullable: true }
+    Reading:
+      allOf:
+        - $ref: '#/components/schemas/ReadingInput'
+        - type: object
+          properties:
+            id: { type: integer }
+            slotLabel: { type: string, example: Morning (fasting) }
+            status: { type: string, enum: [low, below_target, in_target, high] }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    Report:
+      type: object
+      properties:
+        type: { type: string, enum: [daily, month-to-date, monthly] }
+        selectedDate: { type: string, format: date }
+        range:
+          type: object
+          properties:
+            start: { type: string, format: date }
+            end: { type: string, format: date }
+        isEmpty: { type: boolean }
+        stats:
+          type: object
+          properties:
+            count: { type: integer }
+            highest: { type: integer, nullable: true }
+            lowest: { type: integer, nullable: true }
+            average: { type: number, nullable: true, description: Rounded to 1 decimal }
+        inTargetPercent: { type: number, nullable: true }
+        statusCounts: { type: object }
+        slotAverages: { type: array, items: { type: object } }
+        series: { type: array, items: { type: object }, description: One point per day, for charts }
+        readings: { type: array, items: { $ref: '#/components/schemas/Reading' } }
+  parameters:
+    ReportDate:
+      in: query
+      name: date
+      schema: { type: string, format: date }
+      description: Selected date (defaults to today). Cannot be in the future.
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Health check (database and cache)
+      responses: { '200': { description: OK }, '503': { description: Database down } }
+  /meta:
+    get:
+      security: []
+      summary: Slot list and today's date in the app time zone
+      responses: { '200': { description: OK } }
+  /auth/register:
+    post:
+      security: []
+      summary: Create an account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string }
+                password: { type: string, minLength: 8 }
+                role: { type: string, enum: [patient, doctor], default: patient }
+      responses:
+        '201': { description: Created – returns user and token }
+        '409': { description: Email already registered, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: Invalid input, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/login:
+    post:
+      security: []
+      summary: Log in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, example: demo@sweety.app }
+                password: { type: string, example: Demo@1234 }
+      responses:
+        '200': { description: OK – returns user and token }
+        '401': { description: Wrong email or password }
+  /auth/me:
+    get:
+      summary: Current user
+      responses: { '200': { description: OK }, '401': { description: Not logged in } }
+  /readings:
+    get:
+      summary: List my readings (paginated, newest first)
+      parameters:
+        - { in: query, name: page, schema: { type: integer, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, default: 20, maximum: 100 } }
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+        - { in: query, name: slot, schema: { $ref: '#/components/schemas/Slot' } }
+      responses: { '200': { description: '{ data: Reading[], pagination }' } }
+    post:
+      summary: Add a reading
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReadingInput' } } } }
+      responses:
+        '201': { description: Created }
+        '409': { description: Slot already used or 4 readings already on that day }
+        '422': { description: Validation error }
+  /readings/export.csv:
+    get:
+      summary: Download my readings as CSV
+      parameters:
+        - { in: query, name: from, schema: { type: string, format: date } }
+        - { in: query, name: to, schema: { type: string, format: date } }
+      responses: { '200': { description: CSV file } }
+  /readings/{id}:
+    parameters: [{ in: path, name: id, required: true, schema: { type: integer } }]
+    get: { summary: Get one reading, responses: { '200': { description: OK }, '404': { description: Not found } } }
+    put:
+      summary: Edit a reading (any subset of fields)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ReadingInput' } } } }
+      responses: { '200': { description: OK }, '404': { description: Not found }, '409': { description: Conflict }, '422': { description: Validation error } }
+    delete: { summary: Delete a reading, responses: { '204': { description: Deleted }, '404': { description: Not found } } }
+  /reports/{type}:
+    get:
+      summary: One report
+      description: |
+        - `daily`: the selected date, with each reading and its slot
+        - `month-to-date`: 1st of the month to the selected date
+        - `monthly`: the whole previous month
+        The `X-Cache` header says whether the result came from the cache.
+      parameters:
+        - { in: path, name: type, required: true, schema: { type: string, enum: [daily, month-to-date, monthly] } }
+        - $ref: '#/components/parameters/ReportDate'
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { report: { $ref: '#/components/schemas/Report' } } } } } } }
+  /reports/summary:
+    get:
+      summary: All three reports for one date
+      parameters: [{ $ref: '#/components/parameters/ReportDate' }]
+      responses: { '200': { description: OK } }
+  /care-team/doctors:
+    get: { summary: Doctors who can see my reports, responses: { '200': { description: OK } } }
+    post:
+      summary: Share my reports with a doctor (by the doctor's email)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { doctorEmail: { type: string } } } } } }
+      responses: { '201': { description: Added }, '404': { description: No doctor with that email }, '409': { description: Already shared } }
+  /care-team/doctors/{doctorId}:
+    delete:
+      summary: Stop sharing with a doctor
+      parameters: [{ in: path, name: doctorId, required: true, schema: { type: integer } }]
+      responses: { '204': { description: Removed } }
+  /care-team/reminders:
+    get: { summary: My reminder log (written by the daily background job), responses: { '200': { description: OK } } }
+  /doctor/patients:
+    get: { summary: (Doctor) patients assigned to me, responses: { '200': { description: OK }, '403': { description: Not a doctor } } }
+  /doctor/patients/{patientId}/reports/{type}:
+    get:
+      summary: (Doctor) one report for an assigned patient
+      parameters:
+        - { in: path, name: patientId, required: true, schema: { type: integer } }
+        - { in: path, name: type, required: true, schema: { type: string, enum: [daily, month-to-date, monthly, summary] } }
+        - $ref: '#/components/parameters/ReportDate'
+      responses: { '200': { description: OK }, '403': { description: Patient not assigned to this doctor } }
+  /doctor/patients/{patientId}/readings:
+    get:
+      summary: (Doctor) an assigned patient's readings (paginated)
+      parameters:
+        - { in: path, name: patientId, required: true, schema: { type: integer } }
+        - { in: query, name: page, schema: { type: integer } }
+        - { in: query, name: limit, schema: { type: integer } }
+      responses: { '200': { description: OK }, '403': { description: Patient not assigned to this doctor } }

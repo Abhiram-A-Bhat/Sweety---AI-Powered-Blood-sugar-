@@ -1,0 +1,248 @@
+# Sweety – Blood Glucose Tracker
+
+Sweety lets a person log up to four blood glucose readings a day (fasting and after each meal) and see daily, month-to-date and monthly highs, lows and averages. A doctor can be given read-only access to a patient's reports.
+
+**Stack:** Node.js + Express API, PostgreSQL, React (Vite). Redis and BullMQ power the optional report cache and the daily reminder job.
+
+![Today view](docs/screenshots/03-today.png)
+
+A 2-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo/sweety-demo.mp4): validation messages, adding and editing readings, the three reports with the chart, sharing with a doctor and the doctor's view.
+
+## Contents
+
+- [Features and how they map to the brief](#features-and-how-they-map-to-the-brief)
+- [Quick start with Docker](#quick-start-with-docker)
+- [Run it locally without Docker](#run-it-locally-without-docker)
+- [Running the tests](#running-the-tests)
+- [Environment variables](#environment-variables)
+- [API](#api)
+- [Project structure](#project-structure)
+- [Screenshots](#screenshots)
+- [Notes](#notes)
+
+## Features and how they map to the brief
+
+### Required
+
+| Requirement | Where it lives |
+| --- | --- |
+| Sign up and log in with name, email and password | `POST /api/auth/register`, `POST /api/auth/login`, [AuthPage](client/src/pages/AuthPage.jsx) |
+| Passwords hashed with bcrypt | [userService.js](server/src/services/userService.js) (10 rounds) |
+| Users only ever see their own readings | Every reading query is scoped by `user_id` from the JWT; another user's reading id returns 404 ([tests](server/tests/readings.test.js)) |
+| Add, view, edit and delete readings (date, slot, value in mg/dl) | `/api/readings` CRUD, [TodayPage](client/src/pages/TodayPage.jsx), [ReadingsPage](client/src/pages/ReadingsPage.jsx) |
+| Four slots: Morning (fasting), After breakfast, After lunch, After dinner | [slots.js](server/src/utils/slots.js), enforced by a database `CHECK` too |
+| "Please enter a glucose value." | Checked in the browser and on the server |
+| "Value must be between 40 and 600 mg/dl." (whole numbers) | Same, plus a database `CHECK (value BETWEEN 40 AND 600)` |
+| "You already have an After lunch reading for this date." | Server rule + `UNIQUE (user_id, reading_date, slot)`; the form marks taken slots as "Logged" |
+| "You can add only 4 readings per day." | Server rule inside a transaction with an advisory lock, so two parallel requests can't both get through |
+| "Date cannot be in the future." | Server uses the app time zone (`APP_TIMEZONE`, default Asia/Kolkata); the browser uses local time |
+| Errors shown in the UI | Field-level messages with `aria-invalid` and `role="alert"`; server messages are shown on the right field |
+| Reports: highest, lowest, average (1 decimal), count | [reportService.js](server/src/services/reportService.js) |
+| Daily report lists each reading with its slot | Daily view shows all four slots, with "Not logged" for missing ones |
+| Month to date: 1st of the month to the selected date | `GET /api/reports/month-to-date?date=YYYY-MM-DD` |
+| Monthly: the whole previous month (15 Oct 2026 → 1–30 Sep 2026) | `GET /api/reports/monthly?date=YYYY-MM-DD` |
+| Friendly empty state | "No readings in this period yet." with a button to add a reading |
+
+### Bonus items (all done)
+
+| Bonus | Implementation |
+| --- | --- |
+| Pagination `GET /readings?page=1&limit=10` | Returns `pagination { page, limit, total, totalPages, hasNext, hasPrev }`; also filters by `from`, `to`, `slot` |
+| Line chart (Recharts) | One line per slot plus a bold daily average, with the 70–180 mg/dl band shaded |
+| `docker-compose.yml` with Postgres and the app | Postgres, Redis, API and an nginx-served web app: `docker compose up --build` |
+| Frontend tests with React Testing Library | [client/src/\_\_tests\_\_](client/src/__tests__) cover every validation message on the reading form, edit mode, server errors and the report view |
+| Redis cache for reports, cleared when readings change | Per-user cache keys, invalidated on create, edit and delete. Responses carry `X-Cache: HIT` or `MISS`. Falls back to an in-memory cache when `REDIS_URL` is empty |
+| BullMQ job that logs a daily reminder for users with fewer than 4 readings | Repeatable job at `REMINDER_CRON` (default 9 PM) in `APP_TIMEZONE`; saves a reminder per user with the missing slots, shown on the Care team page |
+| Doctor role that can view assigned patients' reports | A patient adds a doctor by email on the Care team page and can stop sharing at any time. Doctors get a read-only patient list, reports and readings |
+
+### Extras
+
+- OpenAPI 3 spec with Swagger UI at `/api/docs` ([openapi.yaml](server/openapi.yaml)).
+- CSV export of readings (`GET /api/readings/export.csv`), with protection against spreadsheet formula injection.
+- Each reading gets a status hint (low, below target, in target, high) and reports show the percentage in target and average per slot.
+- Optional note on each reading (up to 200 characters).
+- "Today" view with a four-slot day strip: tap a filled slot to edit, an empty one to add.
+- 79 automated tests (62 API, 17 frontend) and a GitHub Actions workflow that runs them against real Postgres and Redis.
+- Security basics: helmet headers, CORS allow-list, rate limit on login and sign-up, JSON body size limit, generic "Incorrect email or password." message, no secrets in the repo.
+- Accessible, mobile-friendly UI: Atkinson Hyperlegible font (designed for low-vision readers), visible keyboard focus, skip link, labelled form fields, reduced-motion support.
+
+## Quick start with Docker
+
+Needs Docker with Compose.
+
+```bash
+docker compose up --build
+docker compose exec server npm run seed   # optional: demo users and about 10 weeks of readings
+```
+
+- Web app: http://localhost:8080
+- API docs: http://localhost:4000/api/docs
+
+Demo logins after seeding:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Patient | `demo@sweety.app` | `Demo@1234` |
+| Doctor | `doctor@sweety.app` | `Doctor@1234` |
+
+## Run it locally without Docker
+
+Needs Node.js 20 or newer (22 recommended) and PostgreSQL 14 or newer. Redis is optional.
+
+### 1. Install
+
+```bash
+git clone <this repo> sweety && cd sweety
+cp .env.example .env          # then edit DATABASE_URL and JWT_SECRET if needed
+npm run install:all           # installs server and client dependencies
+```
+
+### 2. Set up the database
+
+```bash
+createdb sweety               # or: psql -U postgres -c "CREATE DATABASE sweety"
+createdb sweety_test          # used by the API tests
+npm run migrate               # creates the tables
+npm run seed                  # optional demo data
+```
+
+The server also runs pending migrations when it starts.
+
+### 3. Run the server and the client
+
+In two terminals:
+
+```bash
+npm run dev:server            # API on http://localhost:4000 (docs at /api/docs)
+npm run dev:client            # web app on http://localhost:5173
+```
+
+To try the Redis cache and the reminder job locally, set `REDIS_URL=redis://localhost:6379` and `ENABLE_JOBS=true` in `.env`. You can also run the reminder once by hand with `npm --prefix server run reminders:run`.
+
+## Running the tests
+
+```bash
+npm test                      # server and client
+npm --prefix server test      # API tests (Jest + Supertest), uses TEST_DATABASE_URL
+npm --prefix client test      # React Testing Library tests (Vitest)
+```
+
+The API tests reset the `sweety_test` database before each file. Set `TEST_REDIS_URL=redis://localhost:6379/15` to also run the Redis cache test.
+
+## Environment variables
+
+All variables live in one `.env` at the repository root (see [.env.example](.env.example)).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `4000` | API port |
+| `DATABASE_URL` | `postgres://postgres:postgres@localhost:5432/sweety` | Main database |
+| `TEST_DATABASE_URL` | `.../sweety_test` | Database used by the tests |
+| `JWT_SECRET` | none | Secret for signing login tokens. Required outside tests |
+| `JWT_EXPIRES_IN` | `7d` | Token lifetime |
+| `CORS_ORIGIN` | `http://localhost:5173` | Comma-separated list of allowed web origins |
+| `APP_TIMEZONE` | `Asia/Kolkata` | Time zone used to decide what "today" is |
+| `REDIS_URL` | empty | Redis for the report cache and the job queue. Empty means in-memory cache, no job |
+| `REPORT_CACHE_TTL_SECONDS` | `300` | How long a cached report lives |
+| `ENABLE_JOBS` | `false` | Starts the BullMQ reminder job (needs `REDIS_URL`) |
+| `REMINDER_CRON` | `0 21 * * *` | When the reminder job runs, in `APP_TIMEZONE` |
+| `VITE_API_URL` | `http://localhost:4000/api` | API address used by the web app |
+
+## API
+
+Full interactive docs are at `/api/docs` when the server runs. All routes except auth and health need `Authorization: Bearer <token>`.
+
+| Method and path | Who | What it does |
+| --- | --- | --- |
+| `POST /api/auth/register` | anyone | Create an account (`name`, `email`, `password`, optional `role`: `patient` or `doctor`) |
+| `POST /api/auth/login` | anyone | Returns `{ token, user }` |
+| `GET /api/auth/me` | signed in | The current user |
+| `GET /api/readings?page&limit&from&to&slot` | patient | Paginated list, newest first |
+| `GET /api/readings/export.csv` | patient | CSV download with the same filters |
+| `GET /api/readings/:id` | patient | One reading |
+| `POST /api/readings` | patient | Add `{ date, slot, value, note? }` |
+| `PUT` or `PATCH /api/readings/:id` | patient | Edit a reading |
+| `DELETE /api/readings/:id` | patient | Delete a reading |
+| `GET /api/reports/daily?date=` | patient | Daily report |
+| `GET /api/reports/month-to-date?date=` | patient | 1st of the month to `date` |
+| `GET /api/reports/monthly?date=` | patient | Whole previous month |
+| `GET /api/reports/summary` | patient | Today, month to date and last month at once |
+| `GET`, `POST /api/care-team/doctors`, `DELETE /api/care-team/doctors/:id` | patient | Share reports with a doctor or stop sharing |
+| `GET /api/care-team/reminders` | patient | Reminder log from the daily job |
+| `GET /api/doctor/patients` | doctor | Patients who shared with this doctor |
+| `GET /api/doctor/patients/:id/reports/:type` | doctor | A patient's report |
+| `GET /api/doctor/patients/:id/readings` | doctor | A patient's readings, read-only |
+
+Slots are `morning_fasting`, `after_breakfast`, `after_lunch` and `after_dinner`. Dates are `YYYY-MM-DD`. Errors look like this:
+
+```json
+{ "error": { "code": "SLOT_TAKEN", "message": "You already have an After lunch reading for this date.", "field": "slot" } }
+```
+
+Validation errors return 422, day-rule conflicts (slot taken, four a day) return 409.
+
+## Project structure
+
+```
+server/
+  src/
+    app.js, index.js         Express app and startup (migrations, jobs, shutdown)
+    config.js                Reads .env
+    db/                      pg pool and SQL migrations
+    routes/                  auth, readings, reports, care team, doctor
+    services/                business rules, report maths, cache, reminders
+    jobs/reminderQueue.js    BullMQ queue and worker
+    utils/                   dates, slots, validation messages, errors
+  scripts/                   migrate, seed, run reminders once
+  tests/                     Jest + Supertest
+  openapi.yaml
+client/
+  src/
+    pages/                   Today, All readings, Reports, Care team, doctor pages, auth
+    components/              ReadingForm, DayStrip, ReportView, GlucoseChart, ...
+    lib/                     API client, slots and client-side validation
+    __tests__/               React Testing Library tests
+docker-compose.yml
+.github/workflows/ci.yml
+```
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Log in](docs/screenshots/01-login.png) Log in | ![Today](docs/screenshots/03-today.png) Today, with the four-slot day strip |
+| ![Empty value](docs/screenshots/04-validation-empty.png) "Please enter a glucose value." | ![Out of range](docs/screenshots/05-validation-range.png) "Value must be between 40 and 600 mg/dl." |
+| ![Slot taken](docs/screenshots/06-validation-slot-taken.png) One reading per slot per day | ![All readings](docs/screenshots/07-readings.png) All readings, paginated and filterable |
+| ![Daily report](docs/screenshots/08-report-daily.png) Daily report | ![Month to date](docs/screenshots/09-report-month-to-date.png) Month-to-date report with chart |
+| ![Previous month](docs/screenshots/10-report-previous-month.png) Monthly (previous month) report | ![Empty state](docs/screenshots/11-report-empty.png) Empty state |
+| ![Care team](docs/screenshots/12-care-team.png) Sharing with a doctor and the reminder log | ![Doctor view](docs/screenshots/14-doctor-patient-report.png) Doctor's read-only view of a patient |
+| ![Doctor patients](docs/screenshots/13-doctor-patients.png) Doctor's patient list | ![Mobile](docs/screenshots/15-mobile-today.png) Mobile layout |
+| ![API docs](docs/screenshots/16-api-docs.png) Swagger API docs | |
+
+## Notes
+
+### Assumptions
+
+- **Database.** The brief says MERN but asks for PostgreSQL, so the "M" is replaced by Postgres. Readings use a `DATE` column plus a slot, which makes the one-per-slot and four-per-day rules easy to enforce in the database as well as in code.
+- **"Today".** The server decides what "today" is in `APP_TIMEZONE` (default Asia/Kolkata), so a reading near midnight is judged the same way for everyone. The browser checks against its own local date first for quick feedback.
+- **Which message wins.** When a day already has four readings, "You can add only 4 readings per day." is shown before the slot message, because every slot is taken by then anyway.
+- **Values.** Whole numbers only. "120.5" gets the range message, since the brief asks for a whole number between 40 and 600.
+- **Monthly report.** "Monthly" means the whole calendar month before the selected date, as in the brief's example. Month to date includes the selected date.
+- **Average.** Rounded to one decimal place on the server; the UI always shows one decimal (for example 134.0).
+- **Doctor role.** A user picks patient or doctor at sign-up. A doctor sees a patient only after the patient adds the doctor's email, and the patient can remove that access at any time. Doctors can't change anything. In a real product, doctor accounts would be verified by an admin.
+- **Status labels.** The low, below target, in target and high labels use common ADA-style ranges (fasting 80–130, after meals under 180, low under 70). They are hints, not medical advice.
+- **Reminders.** The job records reminders in the database and logs them. Sending them by email, SMS or push would plug into the same worker.
+- **Login tokens.** JWTs are kept in `localStorage` to keep the demo simple.
+
+### What I'd improve next
+
+- Move the token to an httpOnly cookie with refresh tokens, and add email verification and password reset.
+- Let people choose mg/dl or mmol/L, and set their own target ranges.
+- Send reminders by email or push notification, with per-user reminder times and time zones.
+- Add Playwright end-to-end tests and run them in CI.
+- Admin tools for verifying doctors, and an audit log of when a doctor viewed a patient's data.
+- Offline support (PWA) so readings can be logged without a connection and synced later.
+
+## License
+
+MIT

@@ -1,8 +1,12 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Suspense } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useSlidingThumb } from '../lib/motion';
+import { DropIcon, Loading } from './ui';
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const location = useLocation();
   const links =
     user.role === 'doctor'
       ? [{ to: '/doctor', label: 'My patients' }]
@@ -12,21 +16,24 @@ export default function Layout() {
           { to: '/reports', label: 'Reports' },
           { to: '/care-team', label: 'Care team' },
         ];
+  const isActive = (l) => (l.end ? location.pathname === l.to : location.pathname.startsWith(l.to));
+  const activeTo = links.find(isActive)?.to ?? '';
+  const [navRef, thumb] = useSlidingThumb(activeTo);
+
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="topbar">
+      <header className="topbar glass">
         <NavLink to={user.role === 'doctor' ? '/doctor' : '/'} className="brand">
-          <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
-            <path d="M16 3c5 7 9 11.5 9 16a9 9 0 0 1-18 0c0-4.5 4-9 9-16z" fill="currentColor" />
-          </svg>
+          <DropIcon size={28} className="beat" />
           Sweety
         </NavLink>
-        <nav aria-label="Main">
+        <nav aria-label="Main" ref={navRef}>
+          <span className="nav-thumb" style={thumb} aria-hidden="true" />
           {links.map((l) => (
-            <NavLink key={l.to} to={l.to} end={l.end}>
+            <NavLink key={l.to} to={l.to} end={l.end} className="nav-link" data-active={isActive(l)}>
               {l.label}
             </NavLink>
           ))}
@@ -42,7 +49,12 @@ export default function Layout() {
         </div>
       </header>
       <main id="main" className="page">
-        <Outlet />
+        {/* Keyed on the path so each page settles in when it opens. */}
+        <div key={location.pathname} className="route-enter">
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
+        </div>
       </main>
     </div>
   );

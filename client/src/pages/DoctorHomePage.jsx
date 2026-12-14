@@ -20,13 +20,13 @@ export default function DoctorHomePage() {
       </header>
       {error && <p className="form-error">{error}</p>}
       {patients && patients.length === 0 && (
-        <div className="empty-state">
+        <div className="empty-state glass">
           <p className="empty-title">No patients yet.</p>
           <p className="muted">Ask a patient to open Care team in Sweety and enter your email address.</p>
         </div>
       )}
       {patients && patients.length > 0 && (
-        <table className="readings-table full">
+        <table className="readings-table full glass-table">
           <thead>
             <tr>
               <th scope="col">Patient</th>
@@ -36,8 +36,8 @@ export default function DoctorHomePage() {
             </tr>
           </thead>
           <tbody>
-            {patients.map((p) => (
-              <tr key={p.id}>
+            {patients.map((p, i) => (
+              <tr key={p.id} className="row-enter" style={{ '--i': i }}>
                 <th scope="row">
                   {p.name}
                   <span className="muted cell-sub">{p.email}</span>

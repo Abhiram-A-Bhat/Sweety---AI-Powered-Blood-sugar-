@@ -4,6 +4,7 @@ import { formatDate, SLOTS, todayLocal } from '../lib/slots';
 import Pagination from '../components/Pagination';
 import ReadingForm from '../components/ReadingForm';
 import StatusBadge from '../components/StatusBadge';
+import { useConfirm } from '../components/ui';
 
 /** Every reading, newest first, with filters, paging, edit, delete and CSV export. */
 export default function ReadingsPage({ patientId = null }) {
@@ -13,6 +14,10 @@ export default function ReadingsPage({ patientId = null }) {
   const [result, setResult] = useState(null);
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
+  // Rows slide in from the side you paged towards.
+  const [direction, setDirection] = useState('next');
+  const [removing, setRemoving] = useState(null);
+  const confirm = useConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -34,10 +39,20 @@ export default function ReadingsPage({ patientId = null }) {
   };
 
   async function remove(r) {
-    if (!window.confirm(`Delete the ${r.slotLabel} reading of ${r.value} mg/dl on ${formatDate(r.date)}?`)) return;
+    const ok = await confirm({
+      title: 'Delete this reading?',
+      body: `The ${r.slotLabel} reading of ${r.value} mg/dl on ${formatDate(r.date)} will be removed from your log and reports.`,
+      confirmLabel: 'Delete reading',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.deleteReading(r.id);
-      load();
+      // Let the row fold away before the list reloads.
+      setRemoving(r.id);
+      await new Promise((done) => setTimeout(done, 320));
+      setRemoving(null);
+      await load();
     } catch (err) {
       setError(err.message);
     }
@@ -94,14 +109,14 @@ export default function ReadingsPage({ patientId = null }) {
       {error && <p className="form-error">{error}</p>}
 
       {result && result.data.length === 0 && (
-        <div className="empty-state">
+        <div className="empty-state glass">
           <p className="empty-title">No readings match.</p>
           <p className="muted">{filters.from || filters.to || filters.slot ? 'Try clearing the filters.' : 'Readings you add will be listed here.'}</p>
         </div>
       )}
 
       {result && result.data.length > 0 && (
-        <table className="readings-table full">
+        <table className="readings-table full glass-table">
           <thead>
             <tr>
               <th scope="col">Date</th>
@@ -112,11 +127,12 @@ export default function ReadingsPage({ patientId = null }) {
               {!readOnly && <th scope="col"><span className="visually-hidden">Actions</span></th>}
             </tr>
           </thead>
-          <tbody>
-            {result.data.map((r) =>
+          <tbody key={`${page}-${filters.from}-${filters.to}-${filters.slot}`} className={`rows-${direction}`}>
+            {result.data.map((r, i) =>
               editing?.id === r.id ? (
                 <tr key={r.id} className="editing-row">
                   <td colSpan={6}>
+                    <div className="row-edit">
                     <ReadingForm
                       initial={r}
                       onSubmit={async (values) => {
@@ -126,10 +142,11 @@ export default function ReadingsPage({ patientId = null }) {
                       }}
                       onCancel={() => setEditing(null)}
                     />
+                    </div>
                   </td>
                 </tr>
               ) : (
-                <tr key={r.id}>
+                <tr key={r.id} className={`row-enter${removing === r.id ? ' row-leave' : ''}`} style={{ '--i': i }}>
                   <td>{formatDate(r.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</td>
                   <td>{r.slotLabel}</td>
                   <td className="num">{r.value} mg/dl</td>
@@ -154,7 +171,13 @@ export default function ReadingsPage({ patientId = null }) {
         </table>
       )}
 
-      <Pagination pagination={result?.pagination} onPage={setPage} />
+      <Pagination
+        pagination={result?.pagination}
+        onPage={(p) => {
+          setDirection(p > page ? 'next' : 'prev');
+          setPage(p);
+        }}
+      />
     </div>
   );
 }

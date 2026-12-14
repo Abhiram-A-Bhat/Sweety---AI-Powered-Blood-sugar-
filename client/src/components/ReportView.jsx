@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { formatDate, SLOTS } from '../lib/slots';
 import StatusBadge from './StatusBadge';
+import { CountUp } from '../lib/motion';
 
 const GlucoseChart = lazy(() => import('./GlucoseChart'));
 
@@ -21,8 +22,8 @@ export default function ReportView({ report, emptyAction }) {
       </header>
 
       {report.isEmpty ? (
-        <div className="empty-state">
-          <svg viewBox="0 0 48 48" aria-hidden="true" width="48" height="48">
+        <div className="empty-state glass">
+          <svg className="bob" viewBox="0 0 48 48" aria-hidden="true" width="48" height="48">
             <path d="M24 6c7 9.5 12 15.5 12 21.5a12 12 0 0 1-24 0C12 21.5 17 15.5 24 6z" fill="none" stroke="currentColor" strokeWidth="2.5" />
           </svg>
           <p className="empty-title">No readings in this period yet.</p>
@@ -31,53 +32,52 @@ export default function ReportView({ report, emptyAction }) {
         </div>
       ) : (
         <>
-          <dl className="stats">
-            <div className="stat">
-              <dt>Average</dt>
-              <dd>
-                {stats.average.toFixed(1)}
-                <small>mg/dl</small>
-              </dd>
-            </div>
-            <div className="stat">
-              <dt>Highest</dt>
-              <dd>
-                {stats.highest}
-                <small>mg/dl</small>
-              </dd>
-            </div>
-            <div className="stat">
-              <dt>Lowest</dt>
-              <dd>
-                {stats.lowest}
-                <small>mg/dl</small>
-              </dd>
-            </div>
-            <div className="stat">
-              <dt>Readings</dt>
-              <dd>{stats.count}</dd>
-            </div>
+          <dl className="stats glass">
+            {[
+              { label: 'Average', value: stats.average, decimals: 1, unit: true },
+              { label: 'Highest', value: stats.highest, unit: true },
+              { label: 'Lowest', value: stats.lowest, unit: true },
+              { label: 'Readings', value: stats.count },
+            ].map((s, i) => (
+              <div className="stat" key={s.label} style={{ '--i': i }}>
+                <dt>{s.label}</dt>
+                <dd className="lcd">
+                  <CountUp value={s.value} decimals={s.decimals} duration={900} className="lcd-digits" />
+                  {s.unit && <small>mg/dl</small>}
+                </dd>
+              </div>
+            ))}
           </dl>
 
-          <p className="in-target">
-            <strong>{report.inTargetPercent}%</strong> of readings in target
-            {report.statusCounts.low > 0 && (
-              <>
-                {' '}
-                and <strong>{report.statusCounts.low}</strong> low {report.statusCounts.low === 1 ? 'reading' : 'readings'}
-              </>
-            )}
-            .
-          </p>
+          <div className="in-target">
+            <p>
+              <strong>{report.inTargetPercent}%</strong> of readings in target
+              {report.statusCounts.low > 0 && (
+                <>
+                  {' '}
+                  and <strong>{report.statusCounts.low}</strong> low {report.statusCounts.low === 1 ? 'reading' : 'readings'}
+                </>
+              )}
+              .
+            </p>
+            {/* Share of readings in each band, filling from the left. */}
+            <div className="range-bar" aria-hidden="true">
+              {['low', 'below_target', 'in_target', 'high'].map((k) =>
+                report.statusCounts[k] > 0 ? (
+                  <span key={k} className={`range-seg status-${k}`} style={{ flexGrow: report.statusCounts[k] }} />
+                ) : null,
+              )}
+            </div>
+          </div>
 
           {report.type !== 'daily' && (
-            <Suspense fallback={<div className="chart-placeholder">Loading chart…</div>}>
+            <Suspense fallback={<div className="chart-placeholder glass">Loading chart…</div>}>
               <GlucoseChart series={report.series} />
             </Suspense>
           )}
 
           {report.type !== 'daily' && (
-            <table className="slot-table">
+            <table className="slot-table glass-table">
               <caption>Average by time slot</caption>
               <thead>
                 <tr>
@@ -87,8 +87,8 @@ export default function ReportView({ report, emptyAction }) {
                 </tr>
               </thead>
               <tbody>
-                {report.slotAverages.map((s) => (
-                  <tr key={s.slot}>
+                {report.slotAverages.map((s, i) => (
+                  <tr key={s.slot} className="row-enter" style={{ '--i': i }}>
                     <th scope="row">{s.label}</th>
                     <td>{s.count}</td>
                     <td>{s.average != null ? `${s.average.toFixed(1)} mg/dl` : '–'}</td>
@@ -99,7 +99,7 @@ export default function ReportView({ report, emptyAction }) {
           )}
 
           {report.type === 'daily' && (
-            <table className="readings-table">
+            <table className="readings-table glass-table">
               <caption>Readings on this day</caption>
               <thead>
                 <tr>
@@ -110,10 +110,10 @@ export default function ReportView({ report, emptyAction }) {
                 </tr>
               </thead>
               <tbody>
-                {SLOTS.map((slot) => {
+                {SLOTS.map((slot, i) => {
                   const r = report.readings.find((x) => x.slot === slot.key);
                   return (
-                    <tr key={slot.key} className={r ? '' : 'is-missing'}>
+                    <tr key={slot.key} className={`row-enter${r ? '' : ' is-missing'}`} style={{ '--i': i }}>
                       <th scope="row">{slot.label}</th>
                       <td>{r ? `${r.value} mg/dl` : 'Not logged'}</td>
                       <td>{r ? <StatusBadge status={r.status} /> : null}</td>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import ReportView from './ReportView';
+import { Loading, Tabs } from './ui';
 
 const TABS = [
   { type: 'daily', label: 'Daily' },
@@ -34,24 +35,22 @@ export default function ReportsPanel({ load, today, initialDate, emptyAction }) 
           <label htmlFor="report-date">Selected date</label>
           <input id="report-date" type="date" max={today} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
         </div>
-        <div className="tabs" role="tablist" aria-label="Report type">
-          {TABS.map((tab) => (
-            <button
-              key={tab.type}
-              role="tab"
-              aria-selected={type === tab.type}
-              className={`tab${type === tab.type ? ' is-active' : ''}`}
-              onClick={() => setType(tab.type)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="Report type"
+          value={type}
+          onChange={setType}
+          items={TABS.map((t) => ({ value: t.type, label: t.label }))}
+        />
       </div>
       <div role="tabpanel" aria-busy={state.loading}>
         {state.error && <p className="form-error">{state.error}</p>}
-        {state.report && <ReportView report={state.report} emptyAction={emptyAction} />}
-        {state.loading && !state.report && <p className="muted">Loading report…</p>}
+        {state.report && (
+          // Keyed on the report shown, so a new report fades in and its numbers count up.
+          <div key={`${state.report.type}-${state.report.range.start}-${state.report.range.end}`} className={`report-enter${state.loading ? ' is-stale' : ''}`}>
+            <ReportView report={state.report} emptyAction={emptyAction} />
+          </div>
+        )}
+        {state.loading && !state.report && <Loading>Loading report…</Loading>}
       </div>
     </div>
   );

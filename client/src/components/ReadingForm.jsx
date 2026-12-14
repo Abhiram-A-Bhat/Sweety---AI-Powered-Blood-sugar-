@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { SLOTS, todayLocal, validateReading, MESSAGES } from '../lib/slots';
+import { CheckMark, Pulse } from './ui';
 
 /**
  * Add or edit one reading.
@@ -28,6 +29,8 @@ export default function ReadingForm({
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState('');
+  // Bumped on every refused submit so the same error can shake again.
+  const [attempt, setAttempt] = useState(0);
 
   // Keep the slot in sync when the parent picks a slot (e.g. tapping an empty cell).
   useEffect(() => {
@@ -52,6 +55,7 @@ export default function ReadingForm({
     const found = validateReading(values, { today, existing: others });
     if (Object.keys(found).length) {
       setErrors(found);
+      setAttempt((a) => a + 1);
       return;
     }
     setSubmitting(true);
@@ -68,6 +72,7 @@ export default function ReadingForm({
       const field = ['date', 'slot', 'value', 'note'].includes(err.field) ? err.field : 'form';
       // The 4-per-day rule is about the whole day, so show it at form level.
       setErrors({ [err.message === MESSAGES.maxPerDay ? 'form' : field]: err.message });
+      setAttempt((a) => a + 1);
     } finally {
       setSubmitting(false);
     }
@@ -81,17 +86,19 @@ export default function ReadingForm({
     ) : null;
   const described = (field) => (errors[field] ? `${id}-${field}-error` : undefined);
   const dayFull = !initial && others.length >= 4;
+  // A refused field shakes its head; alternating names restarts the animation.
+  const fieldClass = (field, base = 'field') => `${base}${errors[field] ? ` has-error shake-${attempt % 2}` : ''}`;
 
   return (
     <form className="reading-form" onSubmit={handleSubmit} noValidate aria-label={initial ? 'Edit reading' : 'Add reading'}>
       {errors.form && (
-        <p className="form-error" role="alert">
+        <p className={`form-error shake-${attempt % 2}`} role="alert">
           {errors.form}
         </p>
       )}
       {dayFull && !errors.form && <p className="form-note">All four readings for this day are saved.</p>}
 
-      <div className="field">
+      <div className={fieldClass('date')}>
         <label htmlFor={`${id}-date`}>Date</label>
         <input
           id={`${id}-date`}
@@ -105,7 +112,7 @@ export default function ReadingForm({
         {err('date')}
       </div>
 
-      <fieldset className="field slot-picker" aria-describedby={described('slot')}>
+      <fieldset className={fieldClass('slot', 'field slot-picker')} aria-describedby={described('slot')}>
         <legend>Time slot</legend>
         <div className="slot-options">
           {SLOTS.map((slot) => {
@@ -119,6 +126,7 @@ export default function ReadingForm({
                   checked={values.slot === slot.key}
                   onChange={() => update('slot', slot.key)}
                 />
+                <span className="slot-led" aria-hidden="true" />
                 <span>{slot.label}</span>
                 {taken && <small>Logged</small>}
               </label>
@@ -128,9 +136,9 @@ export default function ReadingForm({
         {err('slot')}
       </fieldset>
 
-      <div className="field">
+      <div className={fieldClass('value')}>
         <label htmlFor={`${id}-value`}>Glucose value</label>
-        <div className="value-input">
+        <div className="value-input lcd">
           <input
             id={`${id}-value`}
             inputMode="numeric"
@@ -160,7 +168,8 @@ export default function ReadingForm({
       </div>
 
       <div className="form-actions">
-        <button type="submit" className="btn btn-primary" disabled={submitting}>
+        <button type="submit" className={`btn btn-primary${submitting ? ' is-busy' : ''}`} disabled={submitting}>
+          {submitting && <Pulse />}
           {submitting ? 'Saving…' : initial ? 'Save changes' : 'Save reading'}
         </button>
         {onCancel && (
@@ -169,6 +178,7 @@ export default function ReadingForm({
           </button>
         )}
         <span className="saved" role="status">
+          {saved && <CheckMark key={saved + attempt} />}
           {saved}
         </span>
       </div>

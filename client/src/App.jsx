@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import Layout from './components/Layout';
+import { Loading } from './components/ui';
 import AuthPage from './pages/AuthPage';
 import TodayPage from './pages/TodayPage';
 
@@ -19,7 +20,7 @@ function RequireRole({ role, children }) {
 
 export default function App() {
   const { user, loading } = useAuth();
-  if (loading) return <p className="loading">Loading…</p>;
+  if (loading) return <Loading />;
 
   if (!user) {
     return (
@@ -31,7 +32,7 @@ export default function App() {
   }
 
   return (
-    <Suspense fallback={<p className="loading">Loading…</p>}>
+    <Suspense fallback={<Loading />}>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<RequireRole role="patient"><TodayPage /></RequireRole>} />

@@ -157,7 +157,7 @@ function parsePositiveInt(raw, fallback, field, max) {
 
 /** Paginated list: GET /readings?page=1&limit=20 (limit capped at 100). */
 async function list(userId, queryParams = {}) {
-  const page = parsePositiveInt(queryParams.page, 1, 'page');
+  const page = parsePositiveInt(queryParams.page, 1, 'page', 1_000_000);
   const limit = parsePositiveInt(queryParams.limit, 20, 'limit', 100);
   const { where, params } = buildFilters(userId, queryParams);
 

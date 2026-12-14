@@ -12,9 +12,10 @@ export default function CareTeamPage() {
   const [leaving, setLeaving] = useState(null);
   const confirm = useConfirm();
 
+  const showError = (err) => setMessage((m) => ({ type: 'error', text: err.message, n: m.n + 1 }));
   const load = () => {
-    api.listDoctors().then((r) => setDoctors(r.doctors));
-    api.reminders().then((r) => setReminders(r.reminders));
+    api.listDoctors().then((r) => setDoctors(r.doctors)).catch(showError);
+    api.reminders().then((r) => setReminders(r.reminders)).catch(showError);
   };
   useEffect(load, []);
 
@@ -26,7 +27,7 @@ export default function CareTeamPage() {
       setEmail('');
       load();
     } catch (err) {
-      setMessage((m) => ({ type: 'error', text: err.message, n: m.n + 1 }));
+      showError(err);
     }
   }
 
@@ -38,7 +39,12 @@ export default function CareTeamPage() {
       danger: true,
     });
     if (!ok) return;
-    await api.removeDoctor(doctor.id);
+    try {
+      await api.removeDoctor(doctor.id);
+    } catch (err) {
+      showError(err);
+      return;
+    }
     // Fold the doctor out of the list before it reloads.
     setLeaving(doctor.id);
     await new Promise((done) => setTimeout(done, 320));

@@ -5,6 +5,21 @@ const today = '2026-10-15';
 const valid = { date: '2026-10-15', slot: 'after_lunch', value: 140 };
 const check = (body, opts) => validateReadingInput(body, { today, ...opts });
 
+test('a null note clears it, a missing note leaves it alone', () => {
+  expect(validateReadingInput({ note: null }, { partial: true }).value).toEqual({ note: null });
+  expect(validateReadingInput({}, { partial: true }).value).toEqual({});
+});
+
+test('a note that is not text gets its own message', () => {
+  expect(validateReadingInput({ note: 42 }, { partial: true }).errors.note).toBe(MESSAGES.noteNotText);
+  expect(validateReadingInput({ note: 'x'.repeat(501) }, { partial: true }).errors.note).toBe(MESSAGES.noteTooLong);
+});
+
+test('a value that is not a number or text is refused', () => {
+  const { errors } = validateReadingInput({ value: ['120'] }, { partial: true });
+  expect(errors.value).toBe(MESSAGES.valueRange);
+});
+
 describe('reading validation rules', () => {
   test('accepts a valid reading', () => {
     expect(check(valid)).toEqual({ errors: {}, value: valid });

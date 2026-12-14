@@ -39,6 +39,9 @@ services:
       REPORT_CACHE_TTL_SECONDS: 300
       ENABLE_JOBS: "true"
       REMINDER_CRON: ${REMINDER_CRON:-0 21 * * *}
+      # Optional AI features: export GROQ_API_KEY before "docker compose up"
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
     ports:
       - "4000:4000"
     depends_on:

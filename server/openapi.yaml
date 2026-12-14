@@ -7,7 +7,7 @@ info:
     token as `Authorization: Bearer <token>`.
 
     Validation errors return `422`, day-level rule errors (one per slot,
-    four per day) return `409`. Every error has the shape
+    four per day) return `409`, a malformed id or report type returns `400`. Every error has the shape
     `{ "error": { "code", "message", "field" } }`.
 servers:
   - url: /api
@@ -41,6 +41,14 @@ components:
         date: { type: string, format: date, example: '2026-10-15' }
         slot: { $ref: '#/components/schemas/Slot' }
         value: { type: integer, minimum: 40, maximum: 600, example: 112 }
+        note: { type: string, maxLength: 500, nullable: true }
+    ReadingUpdate:
+      type: object
+      description: Any subset of the reading fields.
+      properties:
+        date: { type: string, format: date }
+        slot: { $ref: '#/components/schemas/Slot' }
+        value: { type: integer, minimum: 40, maximum: 600 }
         note: { type: string, maxLength: 500, nullable: true }
     Reading:
       allOf:
@@ -76,6 +84,11 @@ components:
         series: { type: array, items: { type: object }, description: One point per day, for charts }
         readings: { type: array, items: { $ref: '#/components/schemas/Reading' } }
   parameters:
+    From: { in: query, name: from, schema: { type: string, format: date } }
+    To: { in: query, name: to, schema: { type: string, format: date } }
+    SlotFilter: { in: query, name: slot, schema: { $ref: '#/components/schemas/Slot' } }
+    Page: { in: query, name: page, schema: { type: integer, default: 1, minimum: 1 } }
+    Limit: { in: query, name: limit, schema: { type: integer, default: 20, minimum: 1, maximum: 100 } }
     ReportDate:
       in: query
       name: date
@@ -108,7 +121,7 @@ paths:
               properties:
                 name: { type: string }
                 email: { type: string }
-                password: { type: string, minLength: 8 }
+                password: { type: string, minLength: 8, description: 'At most 72 bytes (bcrypt limit)' }
                 role: { type: string, enum: [patient, doctor], default: patient }
       responses:
         '201': { description: Created – returns user and token }
@@ -138,12 +151,12 @@ paths:
     get:
       summary: List my readings (paginated, newest first)
       parameters:
-        - { in: query, name: page, schema: { type: integer, default: 1 } }
-        - { in: query, name: limit, schema: { type: integer, default: 20, maximum: 100 } }
-        - { in: query, name: from, schema: { type: string, format: date } }
-        - { in: query, name: to, schema: { type: string, format: date } }
-        - { in: query, name: slot, schema: { $ref: '#/components/schemas/Slot' } }
-      responses: { '200': { description: '{ data: Reading[], pagination }' } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/SlotFilter'
+      responses: { '200': { description: '{ data: Reading[], pagination }' }, '422': { description: Invalid filter or page } }
     post:
       summary: Add a reading
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReadingInput' } } } }
@@ -155,17 +168,23 @@ paths:
     get:
       summary: Download my readings as CSV
       parameters:
-        - { in: query, name: from, schema: { type: string, format: date } }
-        - { in: query, name: to, schema: { type: string, format: date } }
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/SlotFilter'
       responses: { '200': { description: CSV file } }
   /readings/{id}:
     parameters: [{ in: path, name: id, required: true, schema: { type: integer } }]
-    get: { summary: Get one reading, responses: { '200': { description: OK }, '404': { description: Not found } } }
+    get: { summary: Get one reading, responses: { '200': { description: OK }, '400': { description: Invalid id }, '404': { description: Not found } } }
     put:
-      summary: Edit a reading (any subset of fields)
-      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ReadingInput' } } } }
-      responses: { '200': { description: OK }, '404': { description: Not found }, '409': { description: Conflict }, '422': { description: Validation error } }
-    delete: { summary: Delete a reading, responses: { '204': { description: Deleted }, '404': { description: Not found } } }
+      summary: Edit a reading
+      description: Send any subset of the fields. A note of `null` or blank clears it; leaving it out keeps it.
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ReadingUpdate' } } } }
+      responses: { '200': { description: OK }, '400': { description: Invalid id }, '404': { description: Not found }, '409': { description: Conflict }, '422': { description: Validation error } }
+    patch:
+      summary: Edit a reading (same as PUT)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ReadingUpdate' } } } }
+      responses: { '200': { description: OK }, '400': { description: Invalid id }, '404': { description: Not found }, '409': { description: Conflict }, '422': { description: Validation error } }
+    delete: { summary: Delete a reading, responses: { '204': { description: Deleted }, '400': { description: Invalid id }, '404': { description: Not found } } }
   /reports/{type}:
     get:
       summary: One report
@@ -193,9 +212,46 @@ paths:
     delete:
       summary: Stop sharing with a doctor
       parameters: [{ in: path, name: doctorId, required: true, schema: { type: integer } }]
-      responses: { '204': { description: Removed } }
+      responses: { '204': { description: Removed }, '400': { description: Invalid id }, '404': { description: Not on my care team } }
   /care-team/reminders:
     get: { summary: My reminder log (written by the daily background job), responses: { '200': { description: OK } } }
+  /ai/status:
+    get: { summary: Whether the optional AI features are on, responses: { '200': { description: '{ enabled: boolean }' } } }
+  /ai/reports/{type}/explain:
+    post:
+      summary: Plain-language explanation of one report (AI)
+      description: Sends only the report's figures to the model. Cached with the report; `X-Cache` says whether it came from the cache.
+      parameters:
+        - { in: path, name: type, required: true, schema: { type: string, enum: [daily, month-to-date, monthly] } }
+        - $ref: '#/components/parameters/ReportDate'
+      responses:
+        '200': { description: '{ text }' }
+        '404': { description: AI features are turned off }
+        '422': { description: No readings in this period }
+        '503': { description: The AI service is unavailable }
+  /ai/parse-reading:
+    post:
+      summary: Turn plain words into a reading draft (AI, never saved)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, maxLength: 200, example: 142 after lunch yesterday } } } } } }
+      responses:
+        '200': { description: '{ draft: { date, slot, value }, errors } - errors use the normal reading rules' }
+        '422': { description: Empty text, or no reading found in it }
+        '503': { description: The AI service is unavailable }
+  /ai/chat:
+    get: { summary: Ask Sweety conversation and saved notes, responses: { '200': { description: '{ messages, memories }' } } }
+    post:
+      summary: Send a message to Ask Sweety
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: '{ reply, memories }' }
+        '422': { description: Empty or too long }
+        '503': { description: The AI service is unavailable (nothing is saved) }
+    delete: { summary: Clear the conversation (notes are kept), responses: { '204': { description: Cleared } } }
+  /ai/memories/{id}:
+    delete:
+      summary: Forget one of the assistant's notes
+      parameters: [{ in: path, name: id, required: true, schema: { type: integer } }]
+      responses: { '204': { description: Forgotten }, '404': { description: Not one of my notes } }
   /doctor/patients:
     get: { summary: (Doctor) patients assigned to me, responses: { '200': { description: OK }, '403': { description: Not a doctor } } }
   /doctor/patients/{patientId}/reports/{type}:
@@ -211,6 +267,9 @@ paths:
       summary: (Doctor) an assigned patient's readings (paginated)
       parameters:
         - { in: path, name: patientId, required: true, schema: { type: integer } }
-        - { in: query, name: page, schema: { type: integer } }
-        - { in: query, name: limit, schema: { type: integer } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/SlotFilter'
       responses: { '200': { description: OK }, '403': { description: Patient not assigned to this doctor } }

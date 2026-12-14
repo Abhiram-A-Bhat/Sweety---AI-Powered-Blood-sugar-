@@ -2,11 +2,14 @@ import { useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { todayLocal } from '../lib/slots';
+import { useAiEnabled } from '../lib/ai';
 import ReportsPanel from '../components/ReportsPanel';
 
 export default function ReportsPage() {
   const [params] = useSearchParams();
   const load = useCallback((type, date) => api.report(type, date), []);
+  const explain = useCallback((type, date) => api.explainReport(type, date), []);
+  const aiOn = useAiEnabled();
   return (
     <div>
       <header className="page-head">
@@ -17,6 +20,7 @@ export default function ReportsPage() {
       </header>
       <ReportsPanel
         load={load}
+        explain={aiOn ? explain : undefined}
         today={todayLocal()}
         initialDate={params.get('date') || undefined}
         emptyAction={

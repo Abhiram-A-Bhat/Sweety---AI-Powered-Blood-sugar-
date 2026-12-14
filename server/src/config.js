@@ -32,6 +32,9 @@ const config = {
   enableJobs: process.env.ENABLE_JOBS === 'true',
   reminderCron: process.env.REMINDER_CRON || '0 21 * * *',
   bcryptRounds: isTest ? 4 : 10,
+  // Optional AI features (Groq). Tests never use a real key; they install a fake client.
+  groqApiKey: isTest ? '' : process.env.GROQ_API_KEY || '',
+  groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
 };
 
 module.exports = config;

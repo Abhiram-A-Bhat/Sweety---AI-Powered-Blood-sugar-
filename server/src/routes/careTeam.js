@@ -1,6 +1,7 @@
 const express = require('express');
 const careTeamService = require('../services/careTeamService');
 const reminderService = require('../services/reminderService');
+const { parseId } = require('../utils/ids');
 
 const router = express.Router();
 
@@ -15,7 +16,7 @@ router.post('/doctors', async (req, res) => {
 });
 
 router.delete('/doctors/:doctorId', async (req, res) => {
-  await careTeamService.removeDoctor(req.user.id, Number(req.params.doctorId));
+  await careTeamService.removeDoctor(req.user.id, parseId(req.params.doctorId, 'doctor'));
   res.status(204).end();
 });
 

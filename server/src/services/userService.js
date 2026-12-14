@@ -18,7 +18,8 @@ function validateRegistration({ name, email, password, role } = {}) {
   if (!cleanEmail) errors.email = 'Please enter your email.';
   else if (!EMAIL.test(cleanEmail) || cleanEmail.length > 255) errors.email = 'Please enter a valid email address.';
   if (typeof password !== 'string' || password.length < 8) errors.password = 'Password must be at least 8 characters.';
-  else if (password.length > 72) errors.password = 'Password can be at most 72 characters.'; // bcrypt limit
+  // bcrypt ignores everything after 72 bytes, and one character can be up to 4 bytes.
+  else if (Buffer.byteLength(password) > 72) errors.password = 'Password is too long (72 bytes at most).';
   const cleanRole = role === undefined || role === '' ? 'patient' : role;
   if (!['patient', 'doctor'].includes(cleanRole)) errors.role = 'Role must be patient or doctor.';
   return { errors, value: { name: cleanName, email: cleanEmail, password, role: cleanRole } };

@@ -61,6 +61,7 @@ function createApp() {
   app.use('/api/reports', requireAuth, requireRole('patient'), require('./routes/reports'));
   app.use('/api/care-team', requireAuth, requireRole('patient'), require('./routes/careTeam'));
   app.use('/api/doctor', requireAuth, requireRole('doctor'), require('./routes/doctor'));
+  app.use('/api/ai', requireAuth, requireRole('patient'), require('./routes/ai'));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

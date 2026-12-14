@@ -3,13 +3,15 @@ const { createApp } = require('../src/app');
 const { migrate } = require('../src/db/migrate');
 const { pool } = require('../src/db/pool');
 const cache = require('../src/services/cache');
+const ai = require('../src/ai/client');
 
 const app = createApp();
 
 async function resetDb() {
   await migrate({ log: () => {} });
-  await pool.query('TRUNCATE users, readings, doctor_patients, reminder_logs RESTART IDENTITY CASCADE');
+  await pool.query('TRUNCATE users, readings, doctor_patients, reminder_logs, chat_messages, ai_memories RESTART IDENTITY CASCADE');
   cache._setStore(cache.createMemoryStore());
+  ai._setClient(null);
 }
 
 let counter = 0;

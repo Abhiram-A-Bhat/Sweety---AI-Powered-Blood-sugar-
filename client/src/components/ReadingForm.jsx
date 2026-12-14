@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { SLOTS, todayLocal, validateReading, MESSAGES } from '../lib/slots';
 import { CheckMark, Pulse } from './ui';
 
@@ -8,6 +8,8 @@ import { CheckMark, Pulse } from './ui';
  *   about a taken slot or a full day before sending anything)
  * - `onSubmit(values)`: should throw an ApiError on failure; its message is
  *   shown next to the field the server names.
+ * - `draft` / `draftErrors`: starting values (and their rule messages) from
+ *   the plain-word entry box, used when not editing.
  */
 export default function ReadingForm({
   initial = null,
@@ -18,29 +20,41 @@ export default function ReadingForm({
   onSubmit,
   onCancel,
   onDateChange,
+  draft = null,
+  draftErrors = null,
 }) {
   const id = useId();
+  const start = initial ?? draft ?? {};
   const [values, setValues] = useState({
-    date: initial?.date ?? defaultDate ?? today,
-    slot: initial?.slot ?? defaultSlot,
-    value: initial?.value != null ? String(initial.value) : '',
+    date: start.date ?? defaultDate ?? today,
+    slot: start.slot ?? defaultSlot,
+    value: start.value != null ? String(start.value) : '',
     note: initial?.note ?? '',
   });
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors] = useState(initial ? {} : draftErrors || {});
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState('');
   // Bumped on every refused submit so the same error can shake again.
   const [attempt, setAttempt] = useState(0);
 
-  // Keep the slot in sync when the parent picks a slot (e.g. tapping an empty cell).
+  // Keep the slot and date in sync when the parent changes them (e.g. tapping
+  // an empty cell). Only changes count, so a draft's starting values stay.
+  const lastSlot = useRef(defaultSlot);
   useEffect(() => {
+    if (lastSlot.current === defaultSlot) return;
+    lastSlot.current = defaultSlot;
     if (!initial && defaultSlot) setValues((v) => ({ ...v, slot: defaultSlot }));
   }, [defaultSlot, initial]);
+  const lastDate = useRef(defaultDate);
   useEffect(() => {
+    if (lastDate.current === defaultDate) return;
+    lastDate.current = defaultDate;
     if (!initial && defaultDate) setValues((v) => ({ ...v, date: defaultDate }));
   }, [defaultDate, initial]);
 
-  const others = existing.filter((r) => r.id !== initial?.id);
+  // Only readings on the chosen date count. Right after the date changes, the
+  // parent may still be passing the previous day's readings.
+  const others = existing.filter((r) => r.date === values.date && r.id !== initial?.id);
   const takenSlots = new Set(others.map((r) => r.slot));
 
   function update(field, value) {

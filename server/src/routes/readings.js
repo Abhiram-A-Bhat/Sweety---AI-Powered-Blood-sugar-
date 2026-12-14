@@ -1,14 +1,10 @@
 const express = require('express');
 const readingService = require('../services/readingService');
-const { badRequest } = require('../utils/errors');
+const { parseId } = require('../utils/ids');
 
 const router = express.Router();
 
-function readingId(req) {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id < 1) throw badRequest('Invalid reading id.');
-  return id;
-}
+const readingId = (req) => parseId(req.params.id, 'reading');
 
 // GET /api/readings?page=1&limit=20&from=2026-10-01&to=2026-10-31&slot=after_lunch
 router.get('/', async (req, res) => {

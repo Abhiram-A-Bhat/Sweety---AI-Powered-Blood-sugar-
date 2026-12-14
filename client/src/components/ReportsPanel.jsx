@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import AiExplain from './AiExplain';
 import ReportView from './ReportView';
 import { Loading, Tabs } from './ui';
 
@@ -11,8 +12,9 @@ const TABS = [
 /**
  * Date picker + tabs for the three reports. `load(type, date)` returns a
  * report; it is the patient's own API or a doctor's view of a patient.
+ * `explain(type, date)`, when given, adds the AI "Explain this report" button.
  */
-export default function ReportsPanel({ load, today, initialDate, emptyAction }) {
+export default function ReportsPanel({ load, today, initialDate, emptyAction, explain }) {
   const [date, setDate] = useState(initialDate || today);
   const [type, setType] = useState('daily');
   const [state, setState] = useState({ loading: true, report: null, error: '' });
@@ -48,6 +50,9 @@ export default function ReportsPanel({ load, today, initialDate, emptyAction }) 
           // Keyed on the report shown, so a new report fades in and its numbers count up.
           <div key={`${state.report.type}-${state.report.range.start}-${state.report.range.end}`} className={`report-enter${state.loading ? ' is-stale' : ''}`}>
             <ReportView report={state.report} emptyAction={emptyAction} />
+            {explain && !state.report.isEmpty && (
+              <AiExplain load={() => explain(state.report.type, state.report.selectedDate)} />
+            )}
           </div>
         )}
         {state.loading && !state.report && <Loading>Loading report…</Loading>}

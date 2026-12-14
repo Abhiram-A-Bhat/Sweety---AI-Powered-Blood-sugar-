@@ -2,15 +2,11 @@ const express = require('express');
 const careTeamService = require('../services/careTeamService');
 const reportService = require('../services/reportService');
 const readingService = require('../services/readingService');
-const { badRequest } = require('../utils/errors');
+const { parseId } = require('../utils/ids');
 
 const router = express.Router();
 
-function patientId(req) {
-  const id = Number(req.params.patientId);
-  if (!Number.isInteger(id) || id < 1) throw badRequest('Invalid patient id.');
-  return id;
-}
+const patientId = (req) => parseId(req.params.patientId, 'patient');
 
 router.get('/patients', async (req, res) => {
   res.json({ patients: await careTeamService.listPatientsForDoctor(req.user.id) });

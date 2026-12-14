@@ -6,7 +6,7 @@ Sweety lets a person log up to four blood glucose readings a day (fasting and af
 
 ![Today view](docs/screenshots/03-today.png)
 
-A 2-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo/sweety-demo.mp4): validation messages, adding and editing readings, the three reports with the chart, sharing with a doctor and the doctor's view.
+A 2.5-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo/sweety-demo.mp4): validation messages, adding, editing and deleting readings, the three reports with the chart, sharing with a doctor and the doctor's view.
 
 ## Contents
 
@@ -65,6 +65,11 @@ A 2-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo/s
 - 79 automated tests (62 API, 17 frontend) and a GitHub Actions workflow that runs them against real Postgres and Redis.
 - Security basics: helmet headers, CORS allow-list, rate limit on login and sign-up, JSON body size limit, generic "Incorrect email or password." message, no secrets in the repo.
 - Accessible, mobile-friendly UI: Atkinson Hyperlegible font (designed for low-vision readers), visible keyboard focus, skip link, labelled form fields, reduced-motion support.
+- A clinical "meter on a glass tray" design, with no extra UI libraries (plain CSS and two small hooks in [client/src/lib/motion.jsx](client/src/lib/motion.jsx)):
+  - Every glucose number sits in a glucose-meter LCD window, with a status light on each slot.
+  - Panels, tables and dialogs are frosted glass; buttons, slot keys and tabs are soft plastic that sinks when pressed.
+  - Motion matches the action: a blood drop lands when a reading is saved and the meter counts up to the value, an edited value flickers, a deleted value fades away, a refused field shakes, report numbers count up, chart lines sweep in, rows slide in from the side you paged towards and fold away when deleted.
+  - Deleting asks first in a styled dialog. Everything stops moving for people who set "reduce motion" on their device.
 
 ## Quick start with Docker
 
@@ -217,7 +222,7 @@ docker-compose.yml
 | ![Previous month](docs/screenshots/10-report-previous-month.png) Monthly (previous month) report | ![Empty state](docs/screenshots/11-report-empty.png) Empty state |
 | ![Care team](docs/screenshots/12-care-team.png) Sharing with a doctor and the reminder log | ![Doctor view](docs/screenshots/14-doctor-patient-report.png) Doctor's read-only view of a patient |
 | ![Doctor patients](docs/screenshots/13-doctor-patients.png) Doctor's patient list | ![Mobile](docs/screenshots/15-mobile-today.png) Mobile layout |
-| ![API docs](docs/screenshots/16-api-docs.png) Swagger API docs | |
+| ![API docs](docs/screenshots/16-api-docs.png) Swagger API docs | ![Delete confirmation](docs/screenshots/17-delete-confirm.png) Deleting asks first |
 
 ## Notes
 

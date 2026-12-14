@@ -146,6 +146,17 @@ describe('readings', () => {
     expect((await client.get('/api/readings?limit=1000')).body.pagination.limit).toBe(100);
   });
 
+  test('editing can clear the note', async () => {
+    const { id } = (await client.post('/api/readings', reading({ note: 'before walk' }))).body.reading;
+    const res = await client.put(`/api/readings/${id}`, { note: null });
+    expect(res.body.reading.note).toBeNull();
+  });
+
+  test('ids and page numbers too large for the database are not server errors', async () => {
+    expect((await client.get('/api/readings/99999999999')).status).toBe(400);
+    expect((await client.get('/api/readings?page=1e20')).status).toBe(200);
+  });
+
   test('exports readings as CSV', async () => {
     await client.post('/api/readings', reading({ note: 'felt, "dizzy"' })).expect(201);
     const res = await client.get('/api/readings/export.csv');

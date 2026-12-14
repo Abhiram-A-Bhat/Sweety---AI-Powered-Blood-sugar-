@@ -2,7 +2,7 @@
 
 Sweety lets a person log up to four blood glucose readings a day (fasting and after each meal) and see daily, month-to-date and monthly highs, lows and averages. A doctor can be given read-only access to a patient's reports.
 
-**Stack:** Node.js + Express API, PostgreSQL, React (Vite). Redis and BullMQ power the optional report cache and the daily reminder job.
+**Stack:** Node.js + Express API, PostgreSQL, React (Vite). Redis and BullMQ power the optional report cache and the daily reminder job. Optional AI features run on [Groq](https://console.groq.com).
 
 ![Today view](docs/screenshots/03-today.png)
 
@@ -11,6 +11,7 @@ A 2.5-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo
 ## Contents
 
 - [Features and how they map to the brief](#features-and-how-they-map-to-the-brief)
+- [AI features (optional)](#ai-features-optional)
 - [Quick start with Docker](#quick-start-with-docker)
 - [Run it locally without Docker](#run-it-locally-without-docker)
 - [Running the tests](#running-the-tests)
@@ -47,7 +48,7 @@ A 2.5-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo
 
 | Bonus | Implementation |
 | --- | --- |
-| Pagination `GET /readings?page=1&limit=10` | Returns `pagination { page, limit, total, totalPages, hasNext, hasPrev }`; also filters by `from`, `to`, `slot` |
+| Pagination `GET /readings?page=1&limit=20` | Returns `pagination { page, limit, total, totalPages, hasNext, hasPrev }`; also filters by `from`, `to`, `slot` |
 | Line chart (Recharts) | One line per slot plus a bold daily average, with the 70–180 mg/dl band shaded |
 | `docker-compose.yml` with Postgres and the app | Postgres, Redis, API and an nginx-served web app: `docker compose up --build` |
 | Frontend tests with React Testing Library | [client/src/\_\_tests\_\_](client/src/__tests__) cover every validation message on the reading form, edit mode, server errors and the report view |
@@ -60,9 +61,9 @@ A 2.5-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo
 - OpenAPI 3 spec with Swagger UI at `/api/docs` ([openapi.yaml](server/openapi.yaml)).
 - CSV export of readings (`GET /api/readings/export.csv`), with protection against spreadsheet formula injection.
 - Each reading gets a status hint (low, below target, in target, high) and reports show the percentage in target and average per slot.
-- Optional note on each reading (up to 200 characters).
+- Optional note on each reading (up to 500 characters).
 - "Today" view with a four-slot day strip: tap a filled slot to edit, an empty one to add.
-- 79 automated tests (62 API, 17 frontend) and a GitHub Actions workflow that runs them against real Postgres and Redis.
+- Automated API tests (Jest + Supertest) and frontend tests (React Testing Library), with a GitHub Actions workflow that runs them against real Postgres and Redis.
 - Security basics: helmet headers, CORS allow-list, rate limit on login and sign-up, JSON body size limit, generic "Incorrect email or password." message, no secrets in the repo.
 - Accessible, mobile-friendly UI: Atkinson Hyperlegible font (designed for low-vision readers), visible keyboard focus, skip link, labelled form fields, reduced-motion support.
 - A clinical "meter on a glass tray" design, with no extra UI libraries (plain CSS and two small hooks in [client/src/lib/motion.jsx](client/src/lib/motion.jsx)):
@@ -70,6 +71,31 @@ A 2.5-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo
   - Panels, tables and dialogs are frosted glass; buttons, slot keys and tabs are soft plastic that sinks when pressed.
   - Motion matches the action: a blood drop lands when a reading is saved and the meter counts up to the value, an edited value flickers, a deleted value fades away, a refused field shakes, report numbers count up, chart lines sweep in, rows slide in from the side you paged towards and fold away when deleted.
   - Deleting asks first in a styled dialog. Everything stops moving for people who set "reduce motion" on their device.
+
+## AI features (optional)
+
+Three AI features show up when `GROQ_API_KEY` is set. Without a key they are hidden and the rest of the app works exactly the same.
+
+| Feature | Where | What it does |
+| --- | --- | --- |
+| Explain this report | Under each report | A short plain-language reading of the report: which time slot runs highest, how many readings were in target, any lows, and one practical tip. Cached with the report and cleared when a reading changes. |
+| Type a reading | Today page | "142 after lunch yesterday" fills in the date, slot and value. You check the form and press Save, so every normal rule still applies. Strict JSON output keeps the answer in the expected shape. |
+| Ask Sweety | Ask Sweety page | A chat assistant that explains blood glucose topics and answers questions about your own readings. It remembers useful things you tell it, such as your routine, and a panel shows every note with a Forget button. |
+
+**How Ask Sweety stays personal.** Every reply starts from the safety rules, the notes it keeps about you and a summary of your last 14 days. It can also call four tools: look up readings, look up a report, save a note and forget a note. The tools always run for the signed-in user, so it can never reach anyone else's data, and none of them can change readings. "Learning" means these notes plus your live data on every turn. No model is trained on your data.
+
+**Safety.** The assistant never diagnoses or suggests changing any medicine or dose. For readings under 54 mg/dl or symptoms of a low, it tells you to treat it now and get help. Every AI answer is labelled "Written by AI from your readings. Not medical advice."
+
+**What goes to Groq, and when.** Only when you press a button or send a message:
+- Explain: the report's figures (averages, counts, highs and lows). Never your name, email or notes.
+- Type a reading: the words you typed and today's date.
+- Ask Sweety: your message, the recent conversation, your first name, the notes it keeps and a summary of your recent readings.
+
+**Setup.** Put `GROQ_API_KEY=...` in `.env` (get a key at [console.groq.com](https://console.groq.com)) and restart the server. `GROQ_MODEL` defaults to `openai/gpt-oss-120b`, which supports tool calls and strict JSON output on Groq. AI requests are limited to 20 a minute per user.
+
+**Why not Hermes Agent?** Hermes Agent (Nous Research) is built around one person's agent: per-user memory would need a Hermes profile for every Sweety user, a separate Python service, and locking down its terminal and file tools. Sweety uses the same idea (memory notes, live data through tools, a loop the model drives) in a few hundred lines inside the existing Node server. The design is in [docs/design/ai-features.md](docs/design/ai-features.md).
+
+The AI tests use a fake Groq client, so they need no key and cost nothing.
 
 ## Quick start with Docker
 
@@ -92,12 +118,13 @@ Demo logins after seeding:
 
 ## Run it locally without Docker
 
-Needs Node.js 20 or newer (22 recommended) and PostgreSQL 14 or newer. Redis is optional.
+Needs Node.js 24 LTS (or 22.22.2 and newer) and PostgreSQL 14 or newer. Redis is optional. Older Node versions, including 20, cannot run the frontend tooling.
 
 ### 1. Install
 
 ```bash
-git clone <this repo> sweety && cd sweety
+git clone https://github.com/Abhiram-A-Bhat/Sweety---AI-Powered-Blood-sugar-.git sweety
+cd sweety
 cp .env.example .env          # then edit DATABASE_URL and JWT_SECRET if needed
 npm run install:all           # installs server and client dependencies
 ```
@@ -143,6 +170,8 @@ All variables live in one `.env` at the repository root (see [.env.example](.env
 | `PORT` | `4000` | API port |
 | `DATABASE_URL` | `postgres://postgres:postgres@localhost:5432/sweety` | Main database |
 | `TEST_DATABASE_URL` | `.../sweety_test` | Database used by the tests |
+| `TEST_REDIS_URL` | empty | Set to also run the Redis cache test. That Redis database is wiped |
+| `NODE_ENV` | `development` | `production` or `development`. The tests set `test` themselves |
 | `JWT_SECRET` | none | Secret for signing login tokens. Required outside tests |
 | `JWT_EXPIRES_IN` | `7d` | Token lifetime |
 | `CORS_ORIGIN` | `http://localhost:5173` | Comma-separated list of allowed web origins |
@@ -151,6 +180,8 @@ All variables live in one `.env` at the repository root (see [.env.example](.env
 | `REPORT_CACHE_TTL_SECONDS` | `300` | How long a cached report lives |
 | `ENABLE_JOBS` | `false` | Starts the BullMQ reminder job (needs `REDIS_URL`) |
 | `REMINDER_CRON` | `0 21 * * *` | When the reminder job runs, in `APP_TIMEZONE` |
+| `GROQ_API_KEY` | empty | Turns on the AI features. Empty means they are hidden |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq model for all AI features |
 | `VITE_API_URL` | `http://localhost:4000/api` | API address used by the web app |
 
 ## API
@@ -177,6 +208,11 @@ Full interactive docs are at `/api/docs` when the server runs. All routes except
 | `GET /api/doctor/patients` | doctor | Patients who shared with this doctor |
 | `GET /api/doctor/patients/:id/reports/:type` | doctor | A patient's report |
 | `GET /api/doctor/patients/:id/readings` | doctor | A patient's readings, read-only |
+| `GET /api/ai/status` | patient | Whether AI features are on |
+| `POST /api/ai/reports/:type/explain?date=` | patient | Plain-language explanation of a report |
+| `POST /api/ai/parse-reading` | patient | `{ text }` to a reading draft `{ date, slot, value }` (never saved) |
+| `GET`, `POST`, `DELETE /api/ai/chat` | patient | Ask Sweety: history, send `{ message }`, clear |
+| `DELETE /api/ai/memories/:id` | patient | Forget one of the assistant's notes |
 
 Slots are `morning_fasting`, `after_breakfast`, `after_lunch` and `after_dinner`. Dates are `YYYY-MM-DD`. Errors look like this:
 
@@ -194,7 +230,8 @@ server/
     app.js, index.js         Express app and startup (migrations, jobs, shutdown)
     config.js                Reads .env
     db/                      pg pool and SQL migrations
-    routes/                  auth, readings, reports, care team, doctor
+    routes/                  auth, readings, reports, care team, doctor, ai
+    ai/                      Groq client, prompts and the assistant's tools
     services/                business rules, report maths, cache, reminders
     jobs/reminderQueue.js    BullMQ queue and worker
     utils/                   dates, slots, validation messages, errors
@@ -238,9 +275,12 @@ docker-compose.yml
 - **Status labels.** The low, below target, in target and high labels use common ADA-style ranges (fasting 80–130, after meals under 180, low under 70). They are hints, not medical advice.
 - **Reminders.** The job records reminders in the database and logs them. Sending them by email, SMS or push would plug into the same worker.
 - **Login tokens.** JWTs are kept in `localStorage` to keep the demo simple.
+- **AI.** "Learning from the data" is done with per-user notes and live data on every turn, not model training. Doctors don't get AI features yet. The AI was tested with a fake Groq client; prompts may need tuning against real answers.
 
 ### What I'd improve next
 
+- Stream Ask Sweety's replies as they are written, and add a small set of test questions to check answer quality and safety whenever the prompts change.
+- Behind the Docker nginx proxy, the login rate limit sees one shared address, so it applies to everyone together. A real deployment should set Express `trust proxy` and close the direct API port.
 - Move the token to an httpOnly cookie with refresh tokens, and add email verification and password reset.
 - Let people choose mg/dl or mmol/L, and set their own target ranges.
 - Send reminders by email or push notification, with per-user reminder times and time zones.

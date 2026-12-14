@@ -11,6 +11,7 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const CareTeamPage = lazy(() => import('./pages/CareTeamPage'));
 const DoctorHomePage = lazy(() => import('./pages/DoctorHomePage'));
 const DoctorPatientPage = lazy(() => import('./pages/DoctorPatientPage'));
+const AssistantPage = lazy(() => import('./pages/AssistantPage'));
 
 function RequireRole({ role, children }) {
   const { user } = useAuth();
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="readings" element={<RequireRole role="patient"><ReadingsPage /></RequireRole>} />
           <Route path="reports" element={<RequireRole role="patient"><ReportsPage /></RequireRole>} />
           <Route path="care-team" element={<RequireRole role="patient"><CareTeamPage /></RequireRole>} />
+          <Route path="assistant" element={<RequireRole role="patient"><AssistantPage /></RequireRole>} />
           <Route path="doctor" element={<RequireRole role="doctor"><DoctorHomePage /></RequireRole>} />
           <Route path="doctor/patients/:patientId" element={<RequireRole role="doctor"><DoctorPatientPage /></RequireRole>} />
           <Route path="*" element={<Navigate to={user.role === 'doctor' ? '/doctor' : '/'} replace />} />

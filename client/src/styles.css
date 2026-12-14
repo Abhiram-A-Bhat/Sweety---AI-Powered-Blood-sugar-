@@ -715,3 +715,32 @@ td.note { color: var(--ink-2); max-width: 22ch; }
   font-weight: 400;
   font-size: 0.875rem;
 }
+
+/* ---------- AI features ---------- */
+.ai-explain { border-radius: var(--radius-l); padding: 1.1rem 1.4rem; margin-top: 1.25rem; }
+.ai-text p { margin: 0 0 0.6rem; line-height: 1.55; }
+.ai-disclaimer { font-size: 0.85rem; color: var(--ink-3); margin: 0.4rem 0 0; }
+.quick-entry { margin-bottom: 0.5rem; padding-bottom: 1rem; border-bottom: 1px dashed rgba(15, 42, 54, 0.15); }
+.quick-entry .field { margin-bottom: 0.4rem; }
+.quick-entry-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.quick-entry-row input { flex: 1; min-width: 200px; }
+
+/* Ask Sweety */
+.assistant-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 1.5rem; align-items: start; }
+.chat { display: flex; flex-direction: column; gap: 0.75rem; }
+.chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.9rem; max-height: 58vh; overflow-y: auto; }
+.chat-msg { display: flex; flex-direction: column; gap: 0.2rem; max-width: 85%; animation: drop-in 260ms var(--ease-out) both; }
+.chat-msg.from-user { align-self: flex-end; align-items: flex-end; }
+.chat-who { font-size: 0.8rem; font-weight: 700; color: var(--ink-3); }
+.chat-bubble { padding: 0.7rem 1rem; border-radius: var(--radius-m); background: var(--glass-strong); border: 1px solid var(--glass-edge); }
+.chat-bubble p { margin: 0 0 0.45rem; line-height: 1.5; }
+.chat-bubble p:last-child { margin-bottom: 0; }
+.from-user .chat-bubble { background: var(--teal-soft); border-color: rgba(11, 122, 134, 0.25); }
+.chat-starters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chat-form { display: flex; gap: 0.6rem; align-items: flex-end; }
+.chat-form textarea { flex: 1; resize: vertical; min-height: 3rem; font: inherit; }
+.memory-panel h2 { font-size: 1.1rem; }
+@media (max-width: 760px) {
+  .assistant-grid { grid-template-columns: 1fr; }
+  .chat-msg { max-width: 100%; }
+}

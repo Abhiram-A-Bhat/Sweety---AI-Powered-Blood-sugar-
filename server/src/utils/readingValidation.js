@@ -16,6 +16,7 @@ const MESSAGES = {
   slotRequired: 'Please choose a time slot.',
   slotInvalid: 'Please choose a valid time slot.',
   noteTooLong: 'Note can be at most 500 characters.',
+  noteNotText: 'Note must be text.',
 };
 
 /**
@@ -54,15 +55,19 @@ function validateReadingInput(body, { partial = false, today = todayInZone(confi
     if (raw === undefined || raw === null || raw === '') {
       errors.value = MESSAGES.valueRequired;
     } else {
-      const num = typeof raw === 'number' ? raw : /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN;
+      const isNumericText = typeof raw === 'string' && /^-?\d+(\.\d+)?$/.test(raw);
+      const num = typeof raw === 'number' ? raw : isNumericText ? Number(raw) : NaN;
       if (!Number.isInteger(num) || num < 40 || num > 600) errors.value = MESSAGES.valueRange;
       else value.value = num;
     }
   }
 
-  // Optional note
-  if (input.note !== undefined && input.note !== null) {
-    if (typeof input.note !== 'string' || input.note.length > 500) errors.note = MESSAGES.noteTooLong;
+  // Optional note. null or blank clears it; leaving it out keeps it.
+  if (input.note === null) {
+    value.note = null;
+  } else if (input.note !== undefined) {
+    if (typeof input.note !== 'string') errors.note = MESSAGES.noteNotText;
+    else if (input.note.length > 500) errors.note = MESSAGES.noteTooLong;
     else value.note = input.note.trim() || null;
   }
 

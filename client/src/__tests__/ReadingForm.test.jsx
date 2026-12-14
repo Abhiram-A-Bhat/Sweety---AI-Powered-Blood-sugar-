@@ -82,6 +82,22 @@ describe('ReadingForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  test('ignores readings that belong to a different date', async () => {
+    const existing = [{ id: 1, date: '2026-10-14', slot: 'after_lunch', value: 130 }];
+    const { user, onSubmit } = setup({ existing });
+    expect(screen.queryByText('Logged')).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText('After lunch'));
+    await user.type(valueInput(), '150');
+    await user.click(save());
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  test('starts from a draft when one is given', () => {
+    setup({ draft: { date: TODAY, slot: 'after_lunch', value: 142 } });
+    expect(valueInput()).toHaveValue('142');
+    expect(screen.getByLabelText('After lunch')).toBeChecked();
+  });
+
   test('shows the message the server sends back', async () => {
     const onSubmit = vi.fn().mockRejectedValue(
       new ApiError(409, { error: { message: 'You already have an After lunch reading for this date.', field: 'slot' } }),

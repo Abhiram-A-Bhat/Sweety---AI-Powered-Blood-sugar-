@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { formatDate, SLOTS, todayLocal } from '../lib/slots';
 import Pagination from '../components/Pagination';
@@ -18,14 +18,24 @@ export default function ReadingsPage({ patientId = null }) {
   const [direction, setDirection] = useState('next');
   const [removing, setRemoving] = useState(null);
   const confirm = useConfirm();
+  // Only the answer to the newest request is shown.
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
+    const request = ++latest.current;
     try {
       const params = { ...filters, page, limit: 15 };
-      setResult(readOnly ? await api.patientReadings(patientId, params) : await api.listReadings(params));
+      const next = readOnly ? await api.patientReadings(patientId, params) : await api.listReadings(params);
+      if (request !== latest.current) return;
+      // Deleting the only reading on the last page would leave an empty page.
+      if (page > next.pagination.totalPages) {
+        setPage(next.pagination.totalPages);
+        return;
+      }
+      setResult(next);
       setError('');
     } catch (err) {
-      setError(err.message);
+      if (request === latest.current) setError(err.message);
     }
   }, [filters, page, patientId, readOnly]);
 

@@ -75,4 +75,13 @@ export const api = {
   patients: () => request('GET', '/doctor/patients'),
   patientReport: (patientId, type, date) => request('GET', `/doctor/patients/${patientId}/reports/${type}${qs({ date })}`),
   patientReadings: (patientId, params) => request('GET', `/doctor/patients/${patientId}/readings${qs(params)}`),
+
+  // Optional AI features
+  aiStatus: () => request('GET', '/ai/status'),
+  explainReport: (type, date) => request('POST', `/ai/reports/${type}/explain${qs({ date })}`),
+  parseReading: (text) => request('POST', '/ai/parse-reading', { text }),
+  chatHistory: () => request('GET', '/ai/chat'),
+  sendChat: (message) => request('POST', '/ai/chat', { message }),
+  clearChat: () => request('DELETE', '/ai/chat'),
+  deleteMemory: (id) => request('DELETE', `/ai/memories/${id}`),
 };

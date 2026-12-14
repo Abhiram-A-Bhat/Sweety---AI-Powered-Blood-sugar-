@@ -2,11 +2,13 @@ import { Suspense } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useSlidingThumb } from '../lib/motion';
+import { useAiEnabled } from '../lib/ai';
 import { DropIcon, Loading } from './ui';
 
 export default function Layout() {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const aiOn = useAiEnabled();
   const links =
     user.role === 'doctor'
       ? [{ to: '/doctor', label: 'My patients' }]
@@ -15,6 +17,8 @@ export default function Layout() {
           { to: '/readings', label: 'All readings' },
           { to: '/reports', label: 'Reports' },
           { to: '/care-team', label: 'Care team' },
+          // Last, so the other links don't move when it appears after the AI check.
+          ...(aiOn ? [{ to: '/assistant', label: 'Ask Sweety' }] : []),
         ];
   const isActive = (l) => (l.end ? location.pathname === l.to : location.pathname.startsWith(l.to));
   const activeTo = links.find(isActive)?.to ?? '';

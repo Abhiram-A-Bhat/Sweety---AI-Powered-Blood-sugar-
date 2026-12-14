@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { formatDate, SLOTS, todayLocal } from '../lib/slots';
 import DayStrip from '../components/DayStrip';
+import QuickEntry from '../components/QuickEntry';
+import { useAiEnabled } from '../lib/ai';
 import ReadingForm from '../components/ReadingForm';
 import { DayProgress, useConfirm } from '../components/ui';
 
@@ -17,14 +19,24 @@ export default function TodayPage() {
   const [editing, setEditing] = useState(null);
   const [slot, setSlot] = useState('');
   const [error, setError] = useState('');
+  // A draft from the plain-word box: its values, rule messages and a counter
+  // that gives the form a fresh start each time.
+  const [draft, setDraft] = useState(null);
+  const aiOn = useAiEnabled();
+
+  // Only the answer to the newest request is shown, so flicking through days
+  // quickly can't leave another day's readings on screen.
+  const latest = useRef(0);
 
   const load = useCallback(async (d) => {
+    const request = ++latest.current;
     try {
       const res = await api.listReadings({ from: d, to: d, limit: 10 });
+      if (request !== latest.current) return;
       setLoaded({ date: d, readings: res.data });
       setError('');
     } catch (err) {
-      setError(err.message);
+      if (request === latest.current) setError(err.message);
     }
   }, []);
 
@@ -41,6 +53,7 @@ export default function TodayPage() {
     if (values.date !== date) setDate(values.date);
     if (editing) setEditing(null);
     setSlot('');
+    setDraft(null);
   }
 
   async function remove(reading) {
@@ -90,7 +103,10 @@ export default function TodayPage() {
           setEditing(null);
           setSlot(key);
         }}
-        onPickReading={(r) => setEditing(r)}
+        onPickReading={(r) => {
+          setDraft(null);
+          setEditing(r);
+        }}
       />
 
       <section className={`panel glass form-panel${editing ? ' is-editing' : ''}`} aria-labelledby="form-title">
@@ -102,9 +118,20 @@ export default function TodayPage() {
             </button>
           )}
         </div>
+        {aiOn && !editing && (
+          <QuickEntry
+            onDraft={(values, errors) => {
+              if (/^\d{4}-\d{2}-\d{2}$/.test(values.date || '') && values.date <= today) setDate(values.date);
+              setSlot(values.slot || '');
+              setDraft((d) => ({ values, errors, n: (d?.n ?? 0) + 1 }));
+            }}
+          />
+        )}
         <ReadingForm
-          key={editing ? `edit-${editing.id}` : 'new'}
+          key={editing ? `edit-${editing.id}` : draft ? `draft-${draft.n}` : 'new'}
           initial={editing}
+          draft={editing ? null : draft?.values}
+          draftErrors={editing ? null : draft?.errors}
           defaultDate={date}
           defaultSlot={slot}
           existing={readings}

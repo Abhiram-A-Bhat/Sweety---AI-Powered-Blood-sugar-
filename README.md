@@ -62,6 +62,7 @@ A 2.5-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo
 - CSV export of readings (`GET /api/readings/export.csv`), with protection against spreadsheet formula injection.
 - Each reading gets a status hint (low, below target, in target, high) and reports show the percentage in target and average per slot.
 - Optional note on each reading (up to 500 characters).
+- Glucose flow on Today and in reports: a short illustration uses the selected/latest actual reading, labels its time slot and target, and uses more dots for higher readings. The accent strengthens with distance from the relevant target; reduced-motion settings leave it static.
 - "Today" view with a four-slot day strip: tap a filled slot to edit, an empty one to add.
 - Automated API tests (Jest + Supertest) and frontend tests (React Testing Library), with a GitHub Actions workflow that runs them against real Postgres and Redis.
 - Security basics: helmet headers, CORS allow-list, rate limit on login and sign-up, JSON body size limit, generic "Incorrect email or password." message, no secrets in the repo.

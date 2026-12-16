@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { formatDate, SLOTS, todayLocal } from '../lib/slots';
+import { describeGlucose, glucoseAccent, latestGlucose } from '../lib/glucoseFlow';
+import GlucoseFlow from '../components/GlucoseFlow';
 import DayStrip from '../components/DayStrip';
 import QuickEntry from '../components/QuickEntry';
 import { useAiEnabled } from '../lib/ai';
@@ -74,8 +76,12 @@ export default function TodayPage() {
   }
 
   const logged = readings.length;
+  const visibleReadings = loaded.date === date ? readings : [];
+  const focusedReading = visibleReadings.find((r) => r.id === editing?.id);
+  const flowReading = focusedReading || latestGlucose(visibleReadings);
+  const flow = describeGlucose(flowReading);
   return (
-    <div className="today">
+    <div className="today" {...glucoseAccent(flow)}>
       <header className="page-head">
         <div className="page-title-row">
           <DayProgress slots={SLOTS} readings={readings} />
@@ -94,6 +100,8 @@ export default function TodayPage() {
       </header>
 
       {error && <p className="form-error" role="alert">{error}</p>}
+
+      {flow && <GlucoseFlow flow={flow} reading={flowReading} context={focusedReading ? 'Selected reading' : 'Latest reading'} />}
 
       <DayStrip
         date={loaded.date}

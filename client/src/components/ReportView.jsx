@@ -1,5 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { formatDate, SLOTS } from '../lib/slots';
+import { describeGlucose, glucoseAccent, latestGlucose } from '../lib/glucoseFlow';
+import GlucoseFlow from './GlucoseFlow';
 import StatusBadge from './StatusBadge';
 import { CountUp } from '../lib/motion';
 
@@ -13,9 +15,13 @@ function rangeText({ start, end }) {
 /** Shows one report: highest, lowest, average, count, then details. */
 export default function ReportView({ report, emptyAction }) {
   const { stats } = report;
+  // The report can mix fasting and after-meal readings. Show the most recent
+  // individual reading, not a period average compared with a slot target.
+  const reading = report.isEmpty ? null : latestGlucose(report.readings);
+  const flow = describeGlucose(reading);
 
   return (
-    <section className="report" aria-labelledby={`report-${report.type}`}>
+    <section className="report" {...glucoseAccent(flow)} aria-labelledby={`report-${report.type}`}>
       <header className="report-head">
         <h2 id={`report-${report.type}`}>{report.title}</h2>
         <p className="report-range">{rangeText(report.range)}</p>
@@ -32,6 +38,7 @@ export default function ReportView({ report, emptyAction }) {
         </div>
       ) : (
         <>
+          {flow && <GlucoseFlow flow={flow} reading={reading} context="Latest in this report" />}
           <dl className="stats glass">
             {[
               { label: 'Average', value: stats.average, decimals: 1, unit: true },

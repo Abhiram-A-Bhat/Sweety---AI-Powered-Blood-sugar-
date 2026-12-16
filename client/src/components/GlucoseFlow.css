@@ -1,0 +1,63 @@
+/* Scope the result theme to readings and reports. Never tint navigation,
+   errors, or independent status badges. */
+[data-glucose-status] {
+  --glucose-tone: #166448;
+  --glucose-light: #bbe6d5;
+  --glucose-dot: #b6f8dc;
+  --teal: var(--glucose-tone);
+  --teal-lo: var(--glucose-tone);
+  --teal-hi: color-mix(in srgb, var(--glucose-tone), white 13%);
+  --teal-soft: color-mix(in srgb, var(--glucose-tone) 12%, transparent);
+}
+[data-glucose-status="low"] {
+  --glucose-tone: #82420b;
+  --glucose-light: #f7ce9a;
+  --glucose-dot: #ffd68d;
+}
+[data-glucose-status="below_target"] {
+  --glucose-tone: #6b5714;
+  --glucose-light: #eee2ab;
+  --glucose-dot: #fff0a8;
+}
+[data-glucose-status="high"] {
+  --glucose-tone: #9e254b;
+  --glucose-light: #fac5d4;
+  --glucose-dot: #ffc7dc;
+}
+
+.glucose-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(.85rem, 3vw, 1.4rem);
+  margin: 0 0 1.2rem;
+  border-radius: var(--radius-l);
+  background: linear-gradient(115deg, #fff 10%, color-mix(in srgb, var(--glucose-light) var(--glucose-intensity), #fff));
+  border-color: color-mix(in srgb, var(--glucose-tone) 27%, white);
+}
+.glucose-card p { margin: 0; }
+.glucose-card .glucose-kicker { font-size: .83rem; color: var(--ink-2); }
+.glucose-card .glucose-value {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .7rem;
+  color: var(--glucose-tone);
+}
+.glucose-value strong { font-size: clamp(1.55rem, 5vw, 2.2rem); font-variant-numeric: tabular-nums; }
+.glucose-value small { font-size: .95rem; }
+.glucose-value span {
+  font-size: .8rem; font-weight: 700; padding: .18rem .55rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--glucose-tone) 9%, white);
+}
+.glucose-comparison { font-size: .95rem; }
+.glucose-card .glucose-note { margin-top: .3rem; font-size: .78rem; color: var(--ink-2); }
+.glucose-vessel { width: 100%; display: block; }
+.glucose-current { animation: glucose-pass 4.6s linear 1; }
+.glucose-particle { fill: var(--glucose-dot); stroke: #fff; stroke-width: .35px; }
+@keyframes glucose-pass { to { transform: translateX(-320px); } }
+
+@media (max-width: 580px) {
+  .glucose-card { grid-template-columns: 1fr; gap: .35rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glucose-current { animation: none; }
+}

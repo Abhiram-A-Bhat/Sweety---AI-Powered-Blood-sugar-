@@ -61,6 +61,8 @@ A 2.5-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo
 - OpenAPI 3 spec with Swagger UI at `/api/docs` ([openapi.yaml](server/openapi.yaml)).
 - CSV export of readings (`GET /api/readings/export.csv`), with protection against spreadsheet formula injection.
 - Each reading gets a status hint (low, below target, in target, high) and reports show the percentage in target and average per slot.
+- Estimated HbA1c on the month-to-date and monthly reports, from the average glucose (shown once there are 10 readings, with a note that a lab test is the real measure).
+- Print or save any report as a PDF, for a doctor's visit: the printed page drops the menu and buttons and is headed with the person's name.
 - Optional note on each reading (up to 500 characters).
 - "Today" view with a four-slot day strip: tap a filled slot to edit, an empty one to add.
 - Automated API tests (Jest + Supertest) and frontend tests (React Testing Library), with a GitHub Actions workflow that runs them against real Postgres and Redis.
@@ -80,6 +82,7 @@ Three AI features show up when `GROQ_API_KEY` is set. Without a key they are hid
 | --- | --- | --- |
 | Explain this report | Under each report | A short plain-language reading of the report: which time slot runs highest, how many readings were in target, any lows, and one practical tip. Cached with the report and cleared when a reading changes. |
 | Type a reading | Today page | "142 after lunch yesterday" fills in the date, slot and value. You check the form and press Save, so every normal rule still applies. Strict JSON output keeps the answer in the expected shape. |
+| Explain for doctors | Doctor's patient view | The same button on a patient's report, written as a short clinical summary for the doctor. Only for patients who shared their reports with that doctor. |
 | Ask Sweety | Ask Sweety page | A chat assistant that explains blood glucose topics and answers questions about your own readings. It remembers useful things you tell it, such as your routine, and a panel shows every note with a Forget button. |
 
 **How Ask Sweety stays personal.** Every reply starts from the safety rules, the notes it keeps about you and a summary of your last 14 days. It can also call four tools: look up readings, look up a report, save a note and forget a note. The tools always run for the signed-in user, so it can never reach anyone else's data, and none of them can change readings. "Learning" means these notes plus your live data on every turn. No model is trained on your data.
@@ -208,7 +211,8 @@ Full interactive docs are at `/api/docs` when the server runs. All routes except
 | `GET /api/doctor/patients` | doctor | Patients who shared with this doctor |
 | `GET /api/doctor/patients/:id/reports/:type` | doctor | A patient's report |
 | `GET /api/doctor/patients/:id/readings` | doctor | A patient's readings, read-only |
-| `GET /api/ai/status` | patient | Whether AI features are on |
+| `POST /api/doctor/patients/:id/reports/:type/explain?date=` | doctor | AI summary of a patient's report, for the doctor |
+| `GET /api/ai/status` | signed in | Whether AI features are on |
 | `POST /api/ai/reports/:type/explain?date=` | patient | Plain-language explanation of a report |
 | `POST /api/ai/parse-reading` | patient | `{ text }` to a reading draft `{ date, slot, value }` (never saved) |
 | `GET`, `POST`, `DELETE /api/ai/chat` | patient | Ask Sweety: history, send `{ message }`, clear |
@@ -270,12 +274,13 @@ docker-compose.yml
 - **Which message wins.** When a day already has four readings, "You can add only 4 readings per day." is shown before the slot message, because every slot is taken by then anyway.
 - **Values.** Whole numbers only. "120.5" gets the range message, since the brief asks for a whole number between 40 and 600.
 - **Monthly report.** "Monthly" means the whole calendar month before the selected date, as in the brief's example. Month to date includes the selected date.
+- **Estimated HbA1c.** Uses the ADAG formula, HbA1c % = (average mg/dl + 46.7) / 28.7, only on month-long reports with at least 10 readings. Four finger-prick readings a day give a rougher average than continuous monitoring, so the app labels it as an estimate.
 - **Average.** Rounded to one decimal place on the server; the UI always shows one decimal (for example 134.0).
 - **Doctor role.** A user picks patient or doctor at sign-up. A doctor sees a patient only after the patient adds the doctor's email, and the patient can remove that access at any time. Doctors can't change anything. In a real product, doctor accounts would be verified by an admin.
 - **Status labels.** The low, below target, in target and high labels use common ADA-style ranges (fasting 80–130, after meals under 180, low under 70). They are hints, not medical advice.
 - **Reminders.** The job records reminders in the database and logs them. Sending them by email, SMS or push would plug into the same worker.
 - **Login tokens.** JWTs are kept in `localStorage` to keep the demo simple.
-- **AI.** "Learning from the data" is done with per-user notes and live data on every turn, not model training. Doctors don't get AI features yet. The AI was tested with a fake Groq client; prompts may need tuning against real answers.
+- **AI.** "Learning from the data" is done with per-user notes and live data on every turn, not model training. Doctors get the report explanation, but not the chat. The AI was tested with a fake Groq client; prompts may need tuning against real answers.
 
 ### What I'd improve next
 

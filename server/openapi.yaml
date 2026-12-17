@@ -71,6 +71,13 @@ components:
             start: { type: string, format: date }
             end: { type: string, format: date }
         isEmpty: { type: boolean }
+        estimatedA1c:
+          type: object
+          nullable: true
+          description: Month-long reports with 10+ readings. (average + 46.7) / 28.7
+          properties:
+            percent: { type: number, example: 7.0 }
+            readings: { type: integer }
         stats:
           type: object
           properties:
@@ -262,6 +269,18 @@ paths:
         - { in: path, name: type, required: true, schema: { type: string, enum: [daily, month-to-date, monthly, summary] } }
         - $ref: '#/components/parameters/ReportDate'
       responses: { '200': { description: OK }, '403': { description: Patient not assigned to this doctor } }
+  /doctor/patients/{patientId}/reports/{type}/explain:
+    post:
+      summary: (Doctor) AI summary of an assigned patient's report
+      parameters:
+        - { in: path, name: patientId, required: true, schema: { type: integer } }
+        - { in: path, name: type, required: true, schema: { type: string, enum: [daily, month-to-date, monthly] } }
+        - $ref: '#/components/parameters/ReportDate'
+      responses:
+        '200': { description: '{ text }' }
+        '403': { description: Patient not assigned to this doctor }
+        '404': { description: AI features are turned off }
+        '503': { description: The AI service is unavailable }
   /doctor/patients/{patientId}/readings:
     get:
       summary: (Doctor) an assigned patient's readings (paginated)

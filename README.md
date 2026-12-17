@@ -6,7 +6,7 @@ Sweety lets a person log up to four blood glucose readings a day (fasting and af
 
 ![Today view](docs/screenshots/03-today.png)
 
-A 2.5-minute walk-through of the app is in [docs/demo/sweety-demo.mp4](docs/demo/sweety-demo.mp4): validation messages, adding, editing and deleting readings, the three reports with the chart, sharing with a doctor and the doctor's view.
+A 3-minute walk-through of every feature is in [docs/demo/sweety-demo.mp4](docs/demo/sweety-demo.mp4): signing up and logging in, adding readings, every validation message, typing a reading in plain words, editing and deleting, the paginated history, the three reports with the chart, estimated HbA1c and AI explanation, printing, the Ask Sweety assistant, sharing with a doctor and the doctor's view.
 
 ## Contents
 

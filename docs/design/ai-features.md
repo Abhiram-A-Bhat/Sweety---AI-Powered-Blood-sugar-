@@ -1,6 +1,6 @@
 # AI features: design
 
-Date: 15 December 2026. Status: approved.
+Date: 15 December 2026. Status: implemented.
 
 ## Why
 
@@ -45,7 +45,7 @@ can run, read and trust, without weakening what already works.
 | --- | --- |
 | **Hermes Agent (Nous Research) as a separate service** | Real "agent that learns" with memory and skills, but it is one person's agent: per-user memory needs one Hermes profile per Sweety user, it adds a Python service, and its terminal and file tools would have to be locked down before app users could reach it. |
 | **Hermes-style memory inside the Node server, calling Groq directly (chosen)** | Same idea (memory notes, live data through tools, a loop the model drives) in about 500 lines of JavaScript that reuse the existing auth, data access and cache. No extra service. |
-| Claude API | Strong option, but the user chose Groq and supplies the key. |
+| Claude API | Also a strong option; Groq was chosen for its speed and free tier. |
 
 ## Decisions
 

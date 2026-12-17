@@ -1,7 +1,5 @@
 # AI Features Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Add three optional Groq-powered features to Sweety: explain a report, type a reading in plain words, and a personal chat assistant with memory.
 
 **Architecture:** A thin wrapper around `groq-sdk` (`server/src/ai/client.js`) that tests replace with a fake. Three services build on it and on the existing reading, report and cache services. The assistant's memory is two tables plus four tools the model can call, each scoped to the signed-in user. The client hides every AI control unless `GET /api/ai/status` says AI is on.

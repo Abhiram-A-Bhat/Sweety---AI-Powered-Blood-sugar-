@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { AI_DISCLAIMER } from '../lib/ai';
+import AiText from '../components/AiText';
 import { Loading, Pulse, useConfirm } from '../components/ui';
 
 const STARTERS = [
@@ -122,11 +123,7 @@ export default function AssistantPage() {
               {messages.map((m, i) => (
                 <li key={i} className={`chat-msg from-${m.role}`}>
                   <span className="chat-who">{m.role === 'user' ? 'You' : 'Sweety'}</span>
-                  <div className="chat-bubble">
-                    {m.content.split(/\n+/).map((line, j) => (
-                      <p key={j}>{line}</p>
-                    ))}
-                  </div>
+                  <AiText className="chat-bubble" text={m.content} />
                 </li>
               ))}
               {sending && (

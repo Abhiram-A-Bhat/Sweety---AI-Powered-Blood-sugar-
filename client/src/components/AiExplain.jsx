@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AI_DISCLAIMER } from '../lib/ai';
+import AiText from './AiText';
 import { Pulse } from './ui';
 
 /** "Explain this report": asks the AI for a short plain-language reading of the report. */
@@ -32,10 +33,8 @@ export default function AiExplain({ load, disclaimer = AI_DISCLAIMER }) {
       )}
       {state.status === 'done' && (
         <>
-          <div className="ai-text" aria-live="polite">
-            {state.text.split(/\n+/).map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
+          <div aria-live="polite">
+            <AiText className="ai-text" text={state.text} />
           </div>
           <p className="ai-disclaimer">{disclaimer}</p>
         </>

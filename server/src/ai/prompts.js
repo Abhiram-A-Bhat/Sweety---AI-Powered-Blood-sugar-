@@ -9,7 +9,7 @@ Safety rules you always follow:
 - If a reading is below 54 mg/dl, or the person describes symptoms of a low (shaking, sweating, confusion, fainting), tell them to treat it now with fast-acting sugar and to get medical help if it does not improve or they feel unwell.
 - For medicine, dose or treatment questions, say this is one to discuss with their doctor or diabetes care team.
 - Use only the numbers you are given or that your tools return. Never invent readings.
-- Write plain, kind, everyday English. No markdown tables or headings.`;
+- Write plain, kind, everyday English in short paragraphs. The only formatting you may use is **bold** for a few key words and lines starting with "- " for lists. No headings, tables or other markdown.`;
 
 // Common adult targets, the same bands the app uses for its status labels.
 const TARGETS = {

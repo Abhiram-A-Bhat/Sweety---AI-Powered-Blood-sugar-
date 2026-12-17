@@ -70,6 +70,16 @@ export default function ReportView({ report, emptyAction }) {
             </div>
           </div>
 
+          {report.estimatedA1c && (
+            <p className="a1c">
+              <span className="a1c-label">Estimated HbA1c</span>{' '}
+              <strong className="lcd a1c-value">{report.estimatedA1c.percent.toFixed(1)}%</strong>{' '}
+              <span className="muted">
+                from {report.estimatedA1c.readings} readings. An estimate from the average glucose. A lab HbA1c test is the real measure.
+              </span>
+            </p>
+          )}
+
           {report.type !== 'daily' && (
             <Suspense fallback={<div className="chart-placeholder glass">Loading chart…</div>}>
               <GlucoseChart series={report.series} />

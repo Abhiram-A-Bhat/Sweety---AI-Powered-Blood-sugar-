@@ -744,3 +744,21 @@ td.note { color: var(--ink-2); max-width: 22ch; }
   .assistant-grid { grid-template-columns: 1fr; }
   .chat-msg { max-width: 100%; }
 }
+
+/* Estimated HbA1c */
+.a1c { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; margin: 0 0 1.25rem; }
+.a1c-label { font-weight: 700; }
+.a1c-value { padding: 0.15rem 0.6rem; border-radius: var(--radius-s); font-size: 1.15rem; }
+
+/* Print or save as PDF: just the report, on plain white paper. */
+.print-only { display: none; }
+@media print {
+  .print-only { display: block; }
+  .print-title { font-size: 1.4rem; font-weight: 700; margin: 0 0 0.75rem; }
+  .topbar, .skip-link, .backdrop, .page-head, .back-link, .reports-controls, .tabs, .btn, .dialog-scrim, .ai-explain:not(:has(.ai-text)) { display: none !important; }
+  html, body { background: #fff !important; }
+  .page { padding: 0 !important; max-width: none !important; }
+  .glass, .glass-table, .lcd { background: #fff !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border: 1px solid #bbb !important; }
+  .stats, .chart, table, .ai-explain { break-inside: avoid; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -29,6 +29,9 @@ const REPORT_TYPES = {
   },
 };
 
+// Estimated HbA1c needs enough readings to mean anything.
+const MIN_READINGS_FOR_A1C = 10;
+
 const round1 = (n) => (n === null || n === undefined ? null : Math.round(Number(n) * 10) / 10);
 
 function resolveDate(date) {
@@ -59,6 +62,13 @@ async function computeReport(userId, type, date) {
     // Rounded to 1 decimal place, as the brief asks.
     average: count ? round1(values.reduce((a, b) => a + b, 0) / count) : null,
   };
+
+  // Estimated HbA1c from the average (ADAG formula, Nathan et al. 2008):
+  // HbA1c % = (average mg/dl + 46.7) / 28.7. Only for month-long reports.
+  const estimatedA1c =
+    type !== 'daily' && count >= MIN_READINGS_FOR_A1C
+      ? { percent: round1((values.reduce((a, b) => a + b, 0) / count + 46.7) / 28.7), readings: count }
+      : null;
 
   // Extras for the UI: how readings sit against common targets,
   // averages per slot and one point per day for the chart.
@@ -106,6 +116,7 @@ async function computeReport(userId, type, date) {
     isEmpty: count === 0,
     emptyMessage: count === 0 ? 'No readings yet for this period. Add a reading to see your report.' : null,
     stats,
+    estimatedA1c,
     statusCounts,
     inTargetPercent,
     slotAverages,

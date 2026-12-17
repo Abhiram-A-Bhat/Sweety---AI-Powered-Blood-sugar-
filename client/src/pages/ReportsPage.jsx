@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { todayLocal } from '../lib/slots';
 import { useAiEnabled } from '../lib/ai';
+import { useAuth } from '../auth/AuthContext';
 import ReportsPanel from '../components/ReportsPanel';
 
 export default function ReportsPage() {
@@ -10,6 +11,7 @@ export default function ReportsPage() {
   const load = useCallback((type, date) => api.report(type, date), []);
   const explain = useCallback((type, date) => api.explainReport(type, date), []);
   const aiOn = useAiEnabled();
+  const { user } = useAuth();
   return (
     <div>
       <header className="page-head">
@@ -21,6 +23,7 @@ export default function ReportsPage() {
       <ReportsPanel
         load={load}
         explain={aiOn ? explain : undefined}
+        printTitle={`Sweety report for ${user.name}`}
         today={todayLocal()}
         initialDate={params.get('date') || undefined}
         emptyAction={

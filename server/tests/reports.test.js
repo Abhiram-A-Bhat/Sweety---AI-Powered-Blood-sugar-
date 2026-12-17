@@ -66,6 +66,20 @@ describe('reports', () => {
     expect(report.stats.average).toBe(100.3); // 100.333…
   });
 
+  test('estimates HbA1c from the average once there are 10 readings', async () => {
+    const other = api((await createUser()).token);
+    const slots = ['morning_fasting', 'after_breakfast', 'after_lunch', 'after_dinner'];
+    const rows = [];
+    for (const day of ['01', '02', '03']) for (const slot of slots) rows.push([`2026-09-${day}`, slot, 154]);
+    await seed(other, rows);
+    const monthly = (await other.get('/api/reports/monthly?date=2026-10-15')).body.report;
+    // (154 + 46.7) / 28.7 = 6.99
+    expect(monthly.estimatedA1c).toEqual({ percent: 7.0, readings: 12 });
+    // Too few readings, or a single day: no estimate.
+    expect((await client.get('/api/reports/monthly?date=2026-10-15')).body.report.estimatedA1c).toBeNull();
+    expect((await other.get('/api/reports/daily?date=2026-09-01')).body.report.estimatedA1c).toBeNull();
+  });
+
   test('empty period returns a friendly empty state', async () => {
     const { report } = (await client.get('/api/reports/daily?date=2026-08-01')).body;
     expect(report.isEmpty).toBe(true);

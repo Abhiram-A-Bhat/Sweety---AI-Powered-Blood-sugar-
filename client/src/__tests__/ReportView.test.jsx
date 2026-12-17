@@ -41,6 +41,25 @@ describe('ReportView', () => {
     expect(within(table).getByText('Not logged')).toBeInTheDocument();
   });
 
+  test('shows the estimated HbA1c with its caveat', () => {
+    render(
+      <ReportView
+        report={{
+          ...base,
+          type: 'monthly',
+          title: 'Monthly report',
+          range: { start: '2026-09-01', end: '2026-09-30' },
+          isEmpty: false,
+          stats: { count: 12, highest: 154, lowest: 154, average: 154 },
+          estimatedA1c: { percent: 7, readings: 12 },
+          readings: [],
+        }}
+      />,
+    );
+    expect(screen.getByText('7.0%')).toBeInTheDocument();
+    expect(screen.getByText(/A lab HbA1c test is the real measure/)).toBeInTheDocument();
+  });
+
   test('shows a friendly empty state when there are no readings', () => {
     render(
       <ReportView

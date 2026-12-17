@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import AiExplain from '../components/AiExplain';
@@ -27,6 +27,15 @@ describe('AiExplain', () => {
     await user.click(screen.getByRole('button', { name: 'Explain this report' }));
     expect(await screen.findByText('Your after-lunch readings run highest.')).toBeInTheDocument();
     expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
+  });
+
+  test('a doctor sees a note written for them', async () => {
+    const user = userEvent.setup();
+    const note = "Written by AI from the patient's readings. Check the data before acting on it.";
+    render(<AiExplain load={vi.fn().mockResolvedValue({ text: 'Summary.' })} disclaimer={note} />);
+    await user.click(screen.getByRole('button', { name: 'Explain this report' }));
+    expect(await screen.findByText(note)).toBeInTheDocument();
+    expect(screen.queryByText(DISCLAIMER)).not.toBeInTheDocument();
   });
 
   test('shows the error when it fails', async () => {
@@ -91,6 +100,15 @@ describe('AssistantPage', () => {
     await user.click(screen.getByRole('button', { name: 'Forget: Walks after dinner' }));
     expect(api.deleteMemory).toHaveBeenCalledWith(7);
     expect(await screen.findByText('Sweety will remember useful things you tell it, like your routine.')).toBeInTheDocument();
+  });
+
+  test('waits for the history before sending', async () => {
+    let loaded;
+    api.chatHistory.mockReturnValue(new Promise((resolve) => (loaded = resolve)));
+    render(<AssistantPage />);
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    loaded({ messages: [], memories: [] });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
   });
 
   test('a failed message shows the error and keeps the text', async () => {

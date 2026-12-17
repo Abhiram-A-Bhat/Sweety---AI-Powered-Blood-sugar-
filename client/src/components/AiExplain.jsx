@@ -3,7 +3,7 @@ import { AI_DISCLAIMER } from '../lib/ai';
 import { Pulse } from './ui';
 
 /** "Explain this report": asks the AI for a short plain-language reading of the report. */
-export default function AiExplain({ load }) {
+export default function AiExplain({ load, disclaimer = AI_DISCLAIMER }) {
   const [state, setState] = useState({ status: 'idle', text: '', error: '' });
   const loading = state.status === 'loading';
 
@@ -37,7 +37,7 @@ export default function AiExplain({ load }) {
               <p key={i}>{line}</p>
             ))}
           </div>
-          <p className="ai-disclaimer">{AI_DISCLAIMER}</p>
+          <p className="ai-disclaimer">{disclaimer}</p>
         </>
       )}
     </section>

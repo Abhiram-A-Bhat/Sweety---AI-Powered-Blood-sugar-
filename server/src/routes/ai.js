@@ -1,7 +1,7 @@
 const express = require('express');
-const { rateLimit } = require('express-rate-limit');
-const config = require('../config');
 const ai = require('../ai/client');
+const { aiRateLimit } = require('../ai/rateLimit');
+const { requireRole } = require('../middleware/auth');
 const aiInsightService = require('../services/aiInsightService');
 const aiParseService = require('../services/aiParseService');
 const chatService = require('../services/chatService');
@@ -9,25 +9,16 @@ const memoryService = require('../services/memoryService');
 
 const router = express.Router();
 
-// Each AI request costs money and time, so each user gets 20 a minute.
-router.use(
-  rateLimit({
-    windowMs: 60 * 1000,
-    limit: 20,
-    keyGenerator: (req) => String(req.user.id),
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
-    skip: () => config.isTest,
-    message: { error: { code: 'TOO_MANY_REQUESTS', message: 'Too many AI requests. Please wait a minute.' } },
-  }),
-);
+router.use(aiRateLimit);
 
-// Lets the web app decide whether to show any AI controls.
+// Lets the web app decide whether to show any AI controls (patients and doctors).
 router.get('/status', (req, res) => {
   res.json({ enabled: ai.isEnabled() });
 });
 
-// Everything below needs AI to be on.
+// Everything below is for patients, about their own data, and needs AI on.
+// (Doctors explain a patient's report through /api/doctor.)
+router.use(requireRole('patient'));
 router.use(ai.requireAi);
 
 // POST /api/ai/reports/daily/explain?date=2026-10-15

@@ -23,9 +23,11 @@ describe('AI switch', () => {
     expect(res.body.error).toMatchObject({ code: 'AI_DISABLED', message: 'AI features are turned off on this server.' });
   });
 
-  test('AI features are for patients only', async () => {
+  test('doctors can see the status but not use the patient AI features', async () => {
     const doctor = await createUser({ role: 'doctor' });
-    expect((await api(doctor.token).get('/api/ai/status')).status).toBe(403);
+    expect((await api(doctor.token).get('/api/ai/status')).body).toEqual({ enabled: false });
+    ai._setClient(fakeGroq([]).client);
+    expect((await api(doctor.token).post('/api/ai/chat', { message: 'Hi' })).status).toBe(403);
   });
 
   test('a model failure becomes a friendly 503', async () => {
@@ -281,5 +283,39 @@ describe('Ask Sweety', () => {
     const history = (await client.get('/api/ai/chat')).body;
     expect(history.messages).toEqual([]);
     expect(history.memories.map((m) => m.fact)).toEqual(['Prefers simple words']);
+  });
+});
+
+describe('explain report for a doctor', () => {
+  let patient;
+  let doctor;
+  const url = (id) => `/api/doctor/patients/${id}/reports/daily/explain?date=2026-10-15`;
+  beforeEach(async () => {
+    patient = await createUser({ name: 'Pat' });
+    doctor = await createUser({ name: 'Dr Rao', role: 'doctor' });
+    await api(patient.token).post('/api/readings', { date: '2026-10-15', slot: 'after_lunch', value: 210 }).expect(201);
+  });
+
+  test("explains an assigned patient's report in clinical terms", async () => {
+    await api(patient.token).post('/api/care-team/doctors', { doctorEmail: doctor.email }).expect(201);
+    const fake = fakeGroq([{ content: 'One high after-lunch reading.' }]);
+    ai._setClient(fake.client);
+    const res = await api(doctor.token).post(url(patient.id));
+    expect(res.status).toBe(200);
+    expect(res.body.text).toBe('One high after-lunch reading.');
+    expect(fake.calls[0].messages[0].content).toContain('for their doctor');
+    expect(JSON.stringify(fake.calls[0].messages)).not.toContain('Pat');
+  });
+
+  test('refuses patients who have not shared with this doctor', async () => {
+    ai._setClient(fakeGroq([]).client);
+    expect((await api(doctor.token).post(url(patient.id))).status).toBe(403);
+  });
+
+  test('says when AI is off', async () => {
+    await api(patient.token).post('/api/care-team/doctors', { doctorEmail: doctor.email }).expect(201);
+    const res = await api(doctor.token).post(url(patient.id));
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('AI_DISABLED');
   });
 });

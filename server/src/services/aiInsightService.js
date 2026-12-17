@@ -9,13 +9,13 @@ const { validationError } = require('../utils/errors');
  * Cached like the report itself, under the user's keys, so adding, editing
  * or deleting a reading clears it.
  */
-async function explainReport(userId, type, rawDate) {
+async function explainReport(userId, type, rawDate, { audience = 'patient' } = {}) {
   const { report } = await reportService.getReport(userId, type, rawDate);
   if (report.isEmpty) throw validationError('There are no readings to explain in this period.', 'date');
 
-  const key = `sweety:insight:${userId}:${type}:${report.selectedDate}`;
+  const key = `sweety:insight:${userId}:${audience}:${type}:${report.selectedDate}`;
   const { value, cached } = await cache.getOrSet(userId, key, async () => {
-    const message = await ai.complete({ messages: reportInsightMessages(report) });
+    const message = await ai.complete({ messages: reportInsightMessages(report, audience) });
     const text = (message.content || '').trim();
     if (!text) throw ai.errors.unavailable();
     return { text };

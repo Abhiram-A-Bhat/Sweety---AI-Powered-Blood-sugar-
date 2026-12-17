@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { todayLocal } from '../lib/slots';
+import { useAiEnabled } from '../lib/ai';
 import ReportsPanel from '../components/ReportsPanel';
 import ReadingsPage from './ReadingsPage';
 import { Tabs } from '../components/ui';
@@ -18,6 +19,8 @@ export default function DoctorPatientPage() {
     },
     [patientId],
   );
+  const explain = useCallback((type, date) => api.patientExplainReport(patientId, type, date), [patientId]);
+  const aiOn = useAiEnabled();
   useEffect(() => setPatient(null), [patientId]);
 
   return (
@@ -41,7 +44,13 @@ export default function DoctorPatientPage() {
         />
       </header>
       <div key={view} className="report-enter">
-        {view === 'reports' ? <ReportsPanel load={load} today={todayLocal()} /> : <ReadingsPage patientId={patientId} />}
+        {view === 'reports' ? <ReportsPanel
+            load={load}
+            explain={aiOn ? explain : undefined}
+            explainNote="Written by AI from the patient's readings. Check the data before acting on it."
+            today={todayLocal()}
+            printTitle={patient ? `Sweety report for ${patient.name}` : 'Sweety report'}
+          /> : <ReadingsPage patientId={patientId} />}
       </div>
     </div>
   );

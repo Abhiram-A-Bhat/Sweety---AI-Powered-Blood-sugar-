@@ -36,17 +36,21 @@ function reportFigures(report) {
   };
 }
 
-function reportInsightMessages(report) {
-  return [
-    {
-      role: 'system',
-      content: `${SAFETY_RULES}
-
-Task: explain one glucose report to the person it belongs to, in at most 120 words.
+const INSIGHT_TASKS = {
+  patient: `Task: explain one glucose report to the person it belongs to, in at most 120 words.
 Point out the clearest patterns (which time slot runs highest or lowest, how many readings were in target, any lows or highs).
 End with one practical, non-medical suggestion, such as noting meals or keeping up readings in a slot that is often missed.`,
-    },
-    { role: 'user', content: `Here is my report as JSON:\n${JSON.stringify(reportFigures(report))}` },
+  doctor: `Task: summarise one patient's glucose report for their doctor, in at most 120 words, in neutral clinical language.
+Cover the average and spread, the share of readings in target, lows (below 70) and highs, which time slot runs highest, and gaps in logging.
+Do not recommend treatment; the doctor decides that.`,
+};
+
+/** audience: 'patient' (plain language, to the person) or 'doctor' (clinical summary). */
+function reportInsightMessages(report, audience = 'patient') {
+  const intro = audience === 'doctor' ? "Here is the patient's report as JSON" : 'Here is my report as JSON';
+  return [
+    { role: 'system', content: `${SAFETY_RULES}\n\n${INSIGHT_TASKS[audience]}` },
+    { role: 'user', content: `${intro}:\n${JSON.stringify(reportFigures(report))}` },
   ];
 }
 

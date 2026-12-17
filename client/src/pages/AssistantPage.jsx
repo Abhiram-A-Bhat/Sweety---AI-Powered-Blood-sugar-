@@ -38,7 +38,8 @@ export default function AssistantPage() {
 
   async function send(content) {
     const message = content.trim();
-    if (!message || sending) return;
+    // Wait for the saved history, so it can't replace a message sent meanwhile.
+    if (!message || sending || messages === null) return;
     setError('');
     setSending(true);
     setText('');
@@ -171,7 +172,11 @@ export default function AssistantPage() {
                 }
               }}
             />
-            <button type="submit" className={`btn btn-primary${sending ? ' is-busy' : ''}`} disabled={sending}>
+            <button
+              type="submit"
+              className={`btn btn-primary${sending ? ' is-busy' : ''}`}
+              disabled={sending || messages === null}
+            >
               {sending && <Pulse />}
               Send
             </button>

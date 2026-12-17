@@ -78,6 +78,8 @@ export const api = {
 
   // Optional AI features
   aiStatus: () => request('GET', '/ai/status'),
+  patientExplainReport: (patientId, type, date) =>
+    request('POST', `/doctor/patients/${patientId}/reports/${type}/explain${qs({ date })}`),
   explainReport: (type, date) => request('POST', `/ai/reports/${type}/explain${qs({ date })}`),
   parseReading: (text) => request('POST', '/ai/parse-reading', { text }),
   chatHistory: () => request('GET', '/ai/chat'),

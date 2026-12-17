@@ -29,6 +29,20 @@ describe('ReadingForm', () => {
     expect(valueInput()).toHaveValue(''); // ready for the next reading
   });
 
+  test('a refused save clears the earlier "saved" message', async () => {
+    // The slot comes from the day strip (a prop), as on the Today page.
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    const { rerender } = render(<ReadingForm today={TODAY} onSubmit={onSubmit} defaultSlot="after_lunch" />);
+    await user.type(valueInput(), '142');
+    await user.click(save());
+    expect(await screen.findByText('Reading saved.')).toBeInTheDocument();
+    rerender(<ReadingForm today={TODAY} onSubmit={onSubmit} defaultSlot="after_dinner" />);
+    await user.click(save());
+    expect(screen.getByText('Please enter a glucose value.')).toBeInTheDocument();
+    expect(screen.queryByText('Reading saved.')).not.toBeInTheDocument();
+  });
+
   test('value is required', async () => {
     const { user, onSubmit } = setup();
     await user.click(screen.getByLabelText('Morning (fasting)'));

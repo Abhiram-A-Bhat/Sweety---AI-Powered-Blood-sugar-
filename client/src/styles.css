@@ -762,3 +762,12 @@ td.note { color: var(--ink-2); max-width: 22ch; }
   .stats, .chart, table, .ai-explain { break-inside: avoid; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Lists in AI-written text */
+.ai-text ul, .chat-bubble ul { margin: 0 0 0.6rem; padding-left: 1.2rem; }
+.ai-text li, .chat-bubble li { margin-bottom: 0.25rem; line-height: 1.5; }
+
+/* Memory panel: the note wraps, the Forget button keeps its size. */
+.memory-panel .plain-list li { align-items: flex-start; }
+.memory-panel .plain-list li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.memory-panel .plain-list li > button { flex: none; }

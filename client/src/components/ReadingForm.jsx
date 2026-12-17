@@ -68,6 +68,7 @@ export default function ReadingForm({
     event.preventDefault();
     const found = validateReading(values, { today, existing: others });
     if (Object.keys(found).length) {
+      setSaved(''); // an earlier "Reading saved." must not sit next to the error
       setErrors(found);
       setAttempt((a) => a + 1);
       return;
@@ -83,6 +84,7 @@ export default function ReadingForm({
       setSaved(initial ? 'Reading updated.' : 'Reading saved.');
       if (!initial) setValues((v) => ({ ...v, slot: '', value: '', note: '' }));
     } catch (err) {
+      setSaved('');
       const field = ['date', 'slot', 'value', 'note'].includes(err.field) ? err.field : 'form';
       // The 4-per-day rule is about the whole day, so show it at form level.
       setErrors({ [err.message === MESSAGES.maxPerDay ? 'form' : field]: err.message });
